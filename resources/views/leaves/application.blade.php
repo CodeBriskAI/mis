@@ -3,7 +3,7 @@
     <h1>{{ $teammate->full_name }} | <small>Add Leave Application</small> </h1>
     <div class="row">
         <div class="col-md-8">
-            {!! Form::open(array('url' => '/application')) !!}
+            {!! Form::open(array('url' => route('application'))) !!}
             @include('leaves._form')
             {!! Form::close() !!}
         </div>

@@ -17,7 +17,7 @@
     <h1>{{ $teammate->full_name }} | Payroll</h1>
     <div class="row">
         <div class="col-md-6">
-            {!! Form::model($teammate, array('route' => array('teammates.payroll.update', $teammate->id),'method' => 'put')) !!}
+            {!! Form::model($teammate, array('route' => array('payroll.update', $teammate->id),'method' => 'put')) !!}
             @include('payroll._form')
             {!! Form::close() !!}
         </div>
@@ -204,7 +204,7 @@
 
             $('#pay-issued').on('click' , function () {
                 $(this).attr("disabled", "disabled");
-                var action = "{{url('/salary/store')}}";
+                var action = "{{route('salary.store')}}";
                 data = {
                     'teammate_id' : teammate_id,
                     'issued_date' : salary_month,
@@ -240,8 +240,10 @@
 //                startDate.setDate(startDate.getDate(new Date(selected.date.valueOf())));
 //                $('.to').datepicker('setStartDate', startDate);
 
+                var url = "{{route('salary.check-month', ['teammate_id' => ':place_teammate_id'])}}";
+                url =  url.replace(':place_teammate_id', teammate_id);
                 $.ajax({
-                    url: "{{url('salary/check-month')}}/"+teammate_id,
+                    url: url,
                     data: {'date' : salary_month},
                     headers: { 'X-XSRF-TOKEN' : '{{\Illuminate\Support\Facades\Crypt::encrypt(csrf_token())}}' },
                     error: function() {

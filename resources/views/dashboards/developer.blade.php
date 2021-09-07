@@ -21,7 +21,7 @@
             <h3>Leave Requests <small> </small></h3>
         </div>
 
-        <p>Leaves quota: {{ auth()->user()->teammate->no_of_leaves }} | Earned: {{ auth()->user()->teammate->earned }} | Availed : {{ auth()->user()->teammate->availed }} | Balance: {{ auth()->user()->teammate->earned-auth()->user()->teammate->availed }} |  <a href="/application">Add application</a></p>
+        <p>Leaves quota: {{ auth()->user()->teammate->no_of_leaves }} | Earned: {{ auth()->user()->teammate->earned }} | Availed : {{ auth()->user()->teammate->availed }} | Balance: {{ auth()->user()->teammate->earned-auth()->user()->teammate->availed }} |  <a href="{{route('application')}}">Add application</a></p>
         <table class="table">
             <tr>
                 <td>Date</td>

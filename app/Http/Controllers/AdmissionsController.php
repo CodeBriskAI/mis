@@ -2,40 +2,31 @@
 
 namespace App\Http\Controllers;
 
-use App\Admission;
-use Illuminate\Http\Request;
-use App\Http\Requests;
-use App\Http\Controllers\Controller;
-use Mail;
+use App\Http\Requests\AdmissionRequest;
+use App\Mail\AdmissionNotificationMailer;
+use App\Models\Admission;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\View\View;
+
+
 class AdmissionsController extends Controller
 {
-    //
-
+    /**
+     * @return View
+     */
     public function create()
     {
-       return view('admissions.apply');
+        return view('admissions.apply');
     }
 
-    public function store(Request $request)
+    /**
+     * @param AdmissionRequest $request
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function store(AdmissionRequest $request)
     {
-        $this->validate($request, [
-            'course' => 'required',
-            'fullName' => 'required',
-            'email' => 'required|unique:admissions',
-            'phone' => 'required',
-            'degree' => 'required',
-            'experience' => 'required',
-        ],[
-            'email.unique'=>'You have already applied for this course.'
-        ]);
         Admission::create($request->all());
-
-        //send email
-        Mail::send('emails.admission', ['request' => $request], function ($message) use ($request) {
-            $message->to($request->email, $request->fullName)->subject('Laravel Framework Training');
-            $message->bcc('fakhar@softpyramid.com', 'Fakhar Khan');
-        });
-
+        Mail::to(config($request->email, $request->fullName))->send(new AdmissionNotificationMailer($request));
         return redirect()->back()->with('status', 'Your admission form has been submitted!');
     }
 

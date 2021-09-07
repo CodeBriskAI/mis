@@ -9,7 +9,7 @@
     <div class="col-md-6">
 
     <h1>Admission Form</h1>
-    {!! Form::open(array('url' => '/admissions/apply')) !!}
+    {!! Form::open(array('url' => route('admissions.apply'))) !!}
         {!! csrf_field() !!}
     <div class="form-group required">
         {!! Form::label('course', 'Course',array('class'=>'control-label'))  !!}

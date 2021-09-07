@@ -2,50 +2,40 @@
 
 namespace App\Http\Controllers;
 
-use App\Teammate;
-use App\User;
+use App\Http\Requests\TeamMatesRequest;
+use App\Models\Teammate;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
-use App\Http\Requests;
-use App\Http\Controllers\Controller;
-
 class TeammatesController extends Controller
 {
-    public function __construct(Teammate $teammate)
-    {
-        $this->authorize($teammate);
-    }
+
+
     /**
-     * Display a listing of the resource.
-     *
-     * @return Response
+     * @param Teammate $teammate
+     * @return \Illuminate\Contracts\Foundation\Application|\Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View
      */
     public function index(Teammate $teammate)
     {
         $teammates= $teammate->active()->get();
-
         return view('teammates.index',compact('teammates'));
     }
 
     /**
-     * Show the form for creating a new resource.
-     *
-     * @return Response
+     * @param Teammate $teammate
+     * @return \Illuminate\Contracts\Foundation\Application|\Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View
      */
-    public function create()
+    public function create(Teammate $teammate)
     {
-        $teammate=new Teammate();
         return view('teammates.create',compact('teammate'));
     }
 
     /**
-     * Store a newly created resource in storage.
-     *
-     * @param  Request  $request
-     * @return Response
+     * @param TeamMatesRequest $request
+     * @return \Illuminate\Contracts\Foundation\Application|\Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector
      */
-    public function store(Request $request)
+    public function store(TeamMatesRequest $request)
     {
         $request->merge([
             'date_of_joining'=>Carbon::now(),
@@ -72,7 +62,7 @@ class TeammatesController extends Controller
      * Display the specified resource.
      *
      * @param  int  $id
-     * @return Response
+     * @return mixed
      */
     public function show($id)
     {
@@ -80,10 +70,8 @@ class TeammatesController extends Controller
     }
 
     /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return Response
+     * @param $id
+     * @return \Illuminate\Contracts\Foundation\Application|\Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View
      */
     public function edit($id)
     {
@@ -92,13 +80,11 @@ class TeammatesController extends Controller
     }
 
     /**
-     * Update the specified resource in storage.
-     *
-     * @param  Request  $request
-     * @param  int  $id
-     * @return Response
+     * @param TeamMatesRequest $request
+     * @param $id
+     * @return \Illuminate\Contracts\Foundation\Application|\Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector
      */
-    public function update(Request $request, $id)
+    public function update(TeamMatesRequest $request, $id)
     {
         Teammate::find($id)->update($request->all());
         return redirect('teammates')->with('status', 'Teammate updated!');
@@ -108,7 +94,7 @@ class TeammatesController extends Controller
      * Remove the specified resource from storage.
      *
      * @param  int  $id
-     * @return Response
+     * @return mixed
      */
     public function destroy($id)
     {

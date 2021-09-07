@@ -2,8 +2,8 @@
 
 namespace App\Providers;
 
-use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
+use Illuminate\Support\Facades\Gate;
 
 class AuthServiceProvider extends ServiceProvider
 {
@@ -12,20 +12,25 @@ class AuthServiceProvider extends ServiceProvider
      *
      * @var array
      */
+    /**
+     * The policy mappings for the application.
+     *
+     * @var array
+     */
     protected $policies = [
-        'App\Project' => 'App\Policies\ProjectsPolicy',
-        'App\Teammate' => 'App\Policies\TeammatePolicy',
+        'App\Models\Project' => 'App\Policies\ProjectsPolicy',
+         'App\Models\Teammate' => 'App\Policies\TeammatePolicy',
     ];
 
     /**
-     * Register any application authentication / authorization services.
+     * Register any authentication / authorization services.
      *
-     * @param  \Illuminate\Contracts\Auth\Access\Gate  $gate
      * @return void
      */
-    public function boot(GateContract $gate)
+    public function boot()
     {
-        parent::registerPolicies($gate);
+        $this->registerPolicies();
 
+        //
     }
 }

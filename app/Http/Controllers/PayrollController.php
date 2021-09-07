@@ -2,43 +2,39 @@
 
 namespace App\Http\Controllers;
 
-use Carbon\Carbon;
+use App\Models\Teammate;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
-use App\Teammate;
-use App\Http\Requests;
-use App\Http\Controllers\Controller;
+use Illuminate\View\View;
+
 
 class PayrollController extends Controller
 {
-    public function __construct(Teammate $teammate)
+
+    /**
+     * @param $id
+     * @param Teammate $teammate
+     * @return \Illuminate\Contracts\Foundation\Application|\Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View
+     * @throws AuthorizationException
+     */
+    public function edit($id, Teammate $teammate)
     {
-        $this->authorize($teammate);
+        $this->authorize('index', $teammate);
+        $teammate = Teammate::find($id);
+        return view('payroll.edit', compact('teammate'));
     }
 
     /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return Response
+     * @param Request $request
+     * @param $id
+     * @param Teammate $teammate
+     * @return \Illuminate\Contracts\Foundation\Application|\Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector
+     * @throws AuthorizationException
      */
-    public function edit($id)
+    public function update(Request $request, $id, Teammate $teammate)
     {
-        $teammate=Teammate::find($id);
-        return view('payroll.edit',compact('teammate'));
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  Request  $request
-     * @param  int  $id
-     * @return Response
-     */
-    public function update(Request $request, $id)
-    {
+        $this->authorize('index', $teammate);
         Teammate::find($id)->update($request->all());
         return redirect('teammates')->with('status', 'Payroll updated!');
     }
-
-
 }

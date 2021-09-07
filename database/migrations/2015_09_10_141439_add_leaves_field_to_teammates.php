@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\Schema;
 
 class AddLeavesFieldToTeammates extends Migration
 {
@@ -24,6 +25,8 @@ class AddLeavesFieldToTeammates extends Migration
      */
     public function down()
     {
-        //
+        Schema::table('teammates', function (Blueprint $table) {
+            $table->dropColumn('no_of_leaves');
+        });
     }
 }

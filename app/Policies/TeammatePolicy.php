@@ -2,6 +2,9 @@
 
 namespace App\Policies;
 
+use App\Models\Teammate;
+use App\Models\User;
+
 class TeammatePolicy
 {
     /**
@@ -11,16 +14,24 @@ class TeammatePolicy
      */
     public function __construct()
     {
-        //
     }
 
-    public function before($user, $ability)
+    /**
+     * Perform pre-authorization checks.
+     *
+     * @param  User $user
+     * @param  string  $ability
+     * @return void|bool
+     */
+    public function before(User $user, $ability)
     {
-        return $user->isSuperAdmin();
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
     }
 
-    public function index($user)
-    {
-        dd('i am allowed');
+    public function index(User $user){
+      return true;
     }
+
 }
