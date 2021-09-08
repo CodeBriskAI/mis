@@ -42,6 +42,6 @@ class Salary extends Model
         $hm = !is_null($this->hourly_amount) ? $this->hourly_amount : 0;
         $bm = !is_null($this->bonus_amount) ? $this->bonus_amount : 0;
 
-        return $b + $i + $hr + $hm + $bm;
+        return $b + $i + $hm + $bm;
     }
 }

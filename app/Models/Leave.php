@@ -39,4 +39,9 @@ class Leave extends Model
     {
         return $this->belongsTo(Teammate::class);
     }
+
+    public function scopeCurrentYear($query)
+    {
+        return $query->whereYear('start_date', '=', \Carbon\Carbon::now());
+    }
 }

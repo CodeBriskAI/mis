@@ -47,6 +47,7 @@ class LeavesController extends Controller
      */
     public function store(Request $request, $teammate)
     {
+        $request->merge(['end_date' => $request->start_date]);
         $teammate = Teammate::find($teammate);
         $teammate->leaves()->save(new Leave($request->all()));
         return redirect()->route('leaves.index', ['teammate' => $teammate->id])->with('status', 'Leave created!');

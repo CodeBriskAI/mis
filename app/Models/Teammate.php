@@ -52,7 +52,7 @@ class Teammate extends Model
      */
     public function getAvailedAttribute()
     {
-        return $this->leaves->sum('leave_hours') / 8;
+        return $this->leaves()->currentYear()->sum('leave_hours')/8;
     }
 
     /**
