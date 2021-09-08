@@ -6,7 +6,7 @@
             <div class="page-header">
                 <h3>Personal Information</h3>
             </div>
-            {!! Form::model($teammate, array('url' => '/me' ,'method' => 'post')) !!}
+            {!! Form::model($teammate, array('url' => route('user.profile') ,'method' => 'post')) !!}
             @include('teammates._form')
             {!! Form::close() !!}
         </div>

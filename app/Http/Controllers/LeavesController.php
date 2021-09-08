@@ -2,85 +2,72 @@
 
 namespace App\Http\Controllers;
 
-use App\Leave;
-use App\Teammate;
-use Mail;
+use App\Mail\LeaveApprovedNotification;
+use App\Models\Leave;
+use App\Models\Teammate;
 use Carbon\Carbon;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
-
-use App\Http\Requests;
-use App\Http\Controllers\Controller;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\View\View;
 
 class LeavesController extends Controller
 {
-
-
-    public function __construct(Teammate $teammate)
-    {
-        $this->authorize($teammate);
-    }
     /**
-     * Display a listing of the resource.
-     *
-     * @return Response
+     * @param $teammate
+     * @return View
      */
     public function index($teammate)
     {
-        $teammate=Teammate::find($teammate);
+        $teammate = Teammate::find($teammate);
         $teammate->employment_months = employment_months($teammate->date_of_joining);
         $types = leave_types();
-        return view('leaves.index',compact('teammate','types'));
+        return view('leaves.index', compact('teammate', 'types'));
     }
 
     /**
-     * Show the form for creating a new resource.
-     *
-     * @return Response
+     * @param $teammate
+     * @return View
      */
     public function create($teammate)
     {
-        $teammate=Teammate::find($teammate);
+        $teammate = Teammate::find($teammate);
         $leave = new Leave();
-        $leave->start_date=Carbon::now();
-        $leave->end_date=Carbon::now();
-        $leave->leave_hours=8;
-        $leave->types=leave_types();
-        return view('leaves.create',compact('teammate','leave'));
+        $leave->start_date = Carbon::now();
+        $leave->end_date = Carbon::now();
+        $leave->leave_hours = 8;
+        $leave->types = leave_types();
+        return view('leaves.create', compact('teammate', 'leave'));
     }
 
     /**
-     * Store a newly created resource in storage.
-     *
-     * @param  Request  $request
-     * @return Response
+     * @param Request $request
+     * @param $teammate
+     * @return \Illuminate\Http\RedirectResponse
      */
-    public function store(Request $request,$teammate)
+    public function store(Request $request, $teammate)
     {
-        $teammate=Teammate::find($teammate);
+        $teammate = Teammate::find($teammate);
         $teammate->leaves()->save(new Leave($request->all()));
-        return redirect()->route('teammates.{teammate}.leaves.index', [$teammate->id])->with('status', 'Leave created!');
+        return redirect()->route('leaves.index', ['teammate' => $teammate->id])->with('status', 'Leave created!');
     }
 
-    //Only admin can access it
+    /**
+     * Only admin can access it
+     * @param $leave
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function approve($leave)
     {
-        $leave= Leave::find($leave);
+        $leave = Leave::find($leave);
 
-        $balance=($leave->teammate->earned-$leave->teammate->availed)-1;
-        if($balance<0)
-        {
-            return redirect()->back()->with('error','Sorry, '.$leave->teammate->full_name.' has already availed his earned leaves!');
+        $balance = ($leave->teammate->earned - $leave->teammate->availed) - 1;
+        if ($balance < 0) {
+            return redirect()->back()->with('error', 'Sorry, ' . $leave->teammate->full_name . ' has already availed his earned leaves!');
         }
 
-        $leave->update(['approved'=>1]);
-
-        //send email
-        Mail::send('emails.leave-approved', ['leave' => $leave], function ($m) use ($leave) {
-            $m->to($leave->teammate->email, $leave->teammate->name)->subject('Leave has been approved');
-        });
-
+        $leave->update(['approved' => 1]);
+        Mail::to($leave->teammate->email, $leave->teammate->name)->send(new LeaveApprovedNotification($leave));
         return redirect()->route('home')->with('status', 'Leave has been approved!');
     }
-
-
 }

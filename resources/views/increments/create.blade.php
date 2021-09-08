@@ -3,7 +3,7 @@
     <h1>{{ $teammate->full_name }} | Add Leave</h1>
     <div class="row">
         <div class="col-md-8">
-            {!! Form::open(array('route' => ['teammates.{teammate}.increments.store',$teammate->id])) !!}
+            {!! Form::open(array('route' => ['increments.store',$teammate->id])) !!}
             @include('increments._form')
             {!! Form::close() !!}
         </div>

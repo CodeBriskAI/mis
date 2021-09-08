@@ -2,13 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Salary;
+use App\Models\Salary;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-
-use App\Http\Requests;
-use App\Http\Controllers\Controller;
-use Symfony\Component\VarDumper\Cloner\Data;
 
 class SalaryController extends Controller
 {
@@ -33,15 +29,12 @@ class SalaryController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
+     * @param Request $request
+     * @return \Illuminate\Http\RedirectResponse
      */
     public function store(Request $request)
     {
         Salary::create($request->all());
-
         session()->flash('success', 'Salary issued Successfully!');
 
         return back()->with('status', 'Salary Issued!');
@@ -50,7 +43,7 @@ class SalaryController extends Controller
     /**
      * Display the specified resource.
      *
-     * @param  int  $id
+     * @param int $id
      * @return \Illuminate\Http\Response
      */
     public function show($id)
@@ -61,7 +54,7 @@ class SalaryController extends Controller
     /**
      * Show the form for editing the specified resource.
      *
-     * @param  int  $id
+     * @param int $id
      * @return \Illuminate\Http\Response
      */
     public function edit($id)
@@ -72,8 +65,8 @@ class SalaryController extends Controller
     /**
      * Update the specified resource in storage.
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
+     * @param \Illuminate\Http\Request $request
+     * @param int $id
      * @return \Illuminate\Http\Response
      */
     public function update(Request $request, $id)
@@ -84,7 +77,7 @@ class SalaryController extends Controller
     /**
      * Remove the specified resource from storage.
      *
-     * @param  int  $id
+     * @param int $id
      * @return \Illuminate\Http\Response
      */
     public function destroy($id)
@@ -93,12 +86,15 @@ class SalaryController extends Controller
     }
 
 
-    public function checkMonthSalary(Request $request , $teammate_id) {
-
+    /**
+     * @param Request $request
+     * @param $teammate_id
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function checkMonthSalary(Request $request, $teammate_id)
+    {
         $date = Carbon::parse($request->date);
-
-        $salary = Salary::where('teammate_id' , $teammate_id)->where('issued_date' , $date)->first();
-
+        $salary = Salary::where('teammate_id', $teammate_id)->where('issued_date', $date)->first();
         return response()->json(['salary' => $salary]);
     }
 }

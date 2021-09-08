@@ -9,7 +9,7 @@
                 <td>Requested By</td>
                 <td>Action</td>
             </tr>
-            @foreach(\App\Leave::requests()->get() as $leave)
+            @foreach(\App\Models\Leave::requests()->get() as $leave)
                 <tr>
                     <td>{{ $leave->start_date }}</td>
                     <td>{{ leave_types()[$leave->leave_hours]  }}</td>
@@ -26,7 +26,7 @@
     <div class="col-md-6" >
         <h4>Upcoming team leaves</h4>
         <ul class="list-group">
-            @foreach(\App\Leave::approved()->where('start_date','>=',date('Y-m-d'))->orderBy('start_date')->get()->groupBy('start_date') as $leaves)
+            @foreach(\App\Models\Leave::approved()->where('start_date','>=',date('Y-m-d'))->orderBy('start_date')->get()->groupBy('start_date') as $leaves)
                 <li class="list-group-item">
                     <b>{{ date('l jS \, F Y',strtotime($leaves[0]->start_date))  }}</b>
                     <ul>

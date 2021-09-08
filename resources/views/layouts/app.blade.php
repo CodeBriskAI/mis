@@ -2,11 +2,11 @@
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MIS | CodeBrisk</title>
-    <link rel="shortcut icon" href="/images/brisk.png">
+    <link rel="shortcut icon" href="{{asset('images/brisk.png')}}">
     <!-- Latest compiled and minified CSS -->
-    <link rel="stylesheet" href="{{ url() }}/css/app.css">
+    <link rel="stylesheet" href="{{asset('css/app.css')}}">
 
-    <link rel="stylesheet" href="{{ url() }}/css/bootstrap-theme.min.css">
+    <link rel="stylesheet" href="{{ asset('css/bootstrap-theme.min.css')}}">
     <style>
         body {
             padding-top: 50px;
@@ -17,7 +17,7 @@
         }
     </style>
     <!-- favicon -->
-    <link rel="shortcut icon" href="/images/brisk.png">
+    <link rel="shortcut icon" href="{{asset('images/brisk.png')}}">
 
     @yield('page-css')
 </head>
@@ -32,7 +32,7 @@
                 <span class="icon-bar"></span>
             </button>
             <div class="navbar-brand">
-                <a href="/"><img src="/images/cblogo.png" style="height: 30px;width: 55px; background-color: #9d9d9d; border-radius: 25px; padding: 2px;"></a>
+                <a href="/"><img src="{{asset('images/cblogo.png')}}" style="height: 30px;width: 55px; background-color: #9d9d9d; border-radius: 25px; padding: 2px;"></a>
                 MIS
             </div>
 
@@ -40,13 +40,13 @@
         @if(Auth::check())
         <div id="navbar" class="collapse navbar-collapse">
             <ul class="nav navbar-nav">
-                <li @if(Request::is('/*')) class="active" @endif><a href="/">Home</a></li>
+                <li @if(request()->is('/*')) class="active" @endif><a href="/">Home</a></li>
                 @if(auth()->user()->isSuperAdmin())
-                    <li @if(Request::is('teammates/*')) class="active" @endif><a href="/teammates">Team</a></li>
-                    <li @if(Request::is('salary/*')) class="active" @endif><a href="/salary">Salary</a></li>
-                    <li @if(Request::is('invoices/*')) class="active" @endif><a href="/invoices">Invoices</a></li>
+                    <li @if(request()->is('teammates/*')) class="active" @endif><a href="{{route('teammates.index')}}">Team</a></li>
+                    <li @if(request()->is('salary/*')) class="active" @endif><a href="/salary">Salary</a></li>
+                    <li @if(request()->is('invoices/*')) class="active" @endif><a href="/invoices">Invoices</a></li>
                 @endif
-                {{--<li @if(Request::is('projects/*')) class="active" @endif><a href="/projects">Projects</a></li>--}}
+                {{--<li @if(request()->is('projects/*')) class="active" @endif><a href="/projects">Projects</a></li>--}}
 
 
             </ul>
@@ -55,19 +55,19 @@
                 <li class="dropdown">
                     <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
                         @if(!auth()->user()->isSuperAdmin())
-                            <img src="{{ get_gravatar(auth()->user()->teammate->email,20) }}"> {{ Auth::user()->name }}
+                            <img src="{{ get_gravatar(auth()->user()->teammate->email,20) }}"> {{ auth()->user()->name }}
                         @endif
                         <span class="caret"></span>
                     </a>
                     <ul class="dropdown-menu">
                         @if(auth()->user()->isSuperAdmin())
-                            <li @if(Request::is('/elance/settings')) class="active" @endif><a href="/elance/settings">Settings</a></li>
+                            <li @if(request()->is('/elance/settings')) class="active" @endif><a href="/elance/settings">Settings</a></li>
                             <li role="separator" class="divider"></li>
                         @endif
-                            <li><a href="/me"><i class="glyphicon glyphicon-user"></i> Profile</a></li>
-                            <li><a href="/auth/change-password"><i class="glyphicon glyphicon-lock"></i> Change Password</a></li>
+                            <li><a href="{{route('user.profile')}}"><i class="glyphicon glyphicon-user"></i> Profile</a></li>
+                            <li><a href="{{route('user.change.password')}}"><i class="glyphicon glyphicon-lock"></i> Change Password</a></li>
                             <li role="separator" class="divider"></li>
-                            <li><a href="/auth/logout"><i class="glyphicon glyphicon-log-out"></i> Logout</a></li>
+                            <li><a href="{{route('logout')}}"><i class="glyphicon glyphicon-log-out"></i> Logout</a></li>
                     </ul>
                 </li>
 
@@ -103,14 +103,14 @@
 </div><!-- /.container -->
 
 <!-- Placed at the end of the document so the pages load faster -->
-<script src="{{ url() }}/js/jquery.min.js"></script>
-<script src="{{ url() }}/js/vue.js"></script>
+<script src="{{ asset('js/jquery.min.js') }}"></script>
+<script src="{{ asset('js/vue.js')}}"></script>
 
 <!-- Latest compiled and minified JavaScript -->
-<script src="{{ url() }}/js/bootstrap.min.js"></script>
+<script src="{{ asset('js/bootstrap.min.js')}}"></script>
 
 
-<script src="{{ url() }}/js/app.js"></script>
+<script src="{{ asset('js/app.js')}}"></script>
 @yield('scripts')
 
 <script>

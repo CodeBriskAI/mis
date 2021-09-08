@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\Schema;
 
 class AddTeammateIdToUsersTable extends Migration
 {
@@ -17,5 +18,10 @@ class AddTeammateIdToUsersTable extends Migration
         });
     }
 
+    public function down(){
+        Schema::table('users', function (Blueprint $table) {
+            $table->dropColumn('teammate_id');
+        });
+    }
 
 }

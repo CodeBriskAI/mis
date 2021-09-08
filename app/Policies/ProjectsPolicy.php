@@ -2,8 +2,8 @@
 
 namespace App\Policies;
 
-use App\Permission;
-use App\Project;
+use App\Models\Permission;
+use App\Models\Project;
 
 class ProjectsPolicy
 {
@@ -20,7 +20,7 @@ class ProjectsPolicy
     public function timesheets($user,Project $project)
     {
         return Permission::where('user_id',$user->id)
-            ->where('model_name','App\Project')
+            ->where('model_name',Project::class)
             ->where('model_id',$project->jobId)
             ->first();
     }

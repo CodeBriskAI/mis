@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\Schema;
 
 class CreateIncrementsTable extends Migration
 {
@@ -15,17 +16,11 @@ class CreateIncrementsTable extends Migration
         Schema::create('increments', function (Blueprint $table) {
 
             $table->increments('id');
-
             $table->integer('teammate_id')->unsigned();
-
             $table->date('increment_date');
-
             $table->decimal('amount',11,2);
-
             $table->integer('approved')->default(0);
-
             $table->timestamps();
-
             $table->foreign('teammate_id')->references('id')->on('teammates');
 
         });
@@ -38,6 +33,6 @@ class CreateIncrementsTable extends Migration
      */
     public function down()
     {
-        Schema::drop('increments');
+        Schema::dropIfExists('increments');
     }
 }
