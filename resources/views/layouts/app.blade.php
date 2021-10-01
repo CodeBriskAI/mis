@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="{{asset('css/app.css')}}">
 
     <link rel="stylesheet" href="{{ asset('css/bootstrap-theme.min.css')}}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script>window.Laravel = {!! json_encode(['csrfToken' => csrf_token()]); !!}  </script>
     <style>
         body {
             padding-top: 50px;
@@ -56,6 +58,8 @@
                     <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
                         @if(!auth()->user()->isSuperAdmin())
                             <img src="{{ get_gravatar(auth()->user()->teammate->email,20) }}"> {{ auth()->user()->name }}
+                        @else
+                            {{ auth()->user()->name}}
                         @endif
                         <span class="caret"></span>
                     </a>
@@ -67,7 +71,16 @@
                             <li><a href="{{route('user.profile')}}"><i class="glyphicon glyphicon-user"></i> Profile</a></li>
                             <li><a href="{{route('user.change.password')}}"><i class="glyphicon glyphicon-lock"></i> Change Password</a></li>
                             <li role="separator" class="divider"></li>
-                            <li><a href="{{route('logout')}}"><i class="glyphicon glyphicon-log-out"></i> Logout</a></li>
+                            <li>
+                                <a href="{{route('logout')}}"
+                                   onclick="event.preventDefault();
+                                               document.getElementById('logout-form').submit();"
+                                ><i class="glyphicon glyphicon-log-out"></i> Logout</a>
+                                <form id="logout-form" action="{{ route('logout') }}" method="POST" style="display: none;">
+                                    @csrf
+                                </form>
+
+                            </li>
                     </ul>
                 </li>
 
