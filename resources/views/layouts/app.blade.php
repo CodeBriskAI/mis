@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="{{asset('css/app.css')}}">
 
     <link rel="stylesheet" href="{{ asset('css/bootstrap-theme.min.css')}}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script>window.Laravel = {!! json_encode(['csrfToken' => csrf_token()]); !!}  </script>
     <style>
         body {
             padding-top: 50px;
