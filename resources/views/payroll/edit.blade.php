@@ -169,7 +169,7 @@
             var total_hours = 0;
             var bonus_amount = 0;
             var teammate_id = {{$teammate->id}};
-            var per_hour_rate = {{$teammate->hourly_rate }};
+            var per_hour_rate = {{$teammate->hourly_rate  ? $teammate->hourly_rate: 0}};
             var hourly_amount = 0;
             var increment_pay = {{$teammate->increments->sum('amount')}};
             var initial_pay =  {{$teammate->basic_pay}};
@@ -213,12 +213,12 @@
                     'hourly_rate' : per_hour_rate,
                     'hourly_amount' : hourly_amount,
                     'bonus_amount' : bonus_amount,
-                    'issued' : 1
+                    'issued' : 1,
+                    '_token' : '{{csrf_token()}}',
                 };
                 $.ajax({
                     url: action,
                     data: data,
-                    headers: { 'X-XSRF-TOKEN' : '{{\Illuminate\Support\Facades\Crypt::encrypt(csrf_token())}}' },
                     error: function() {
 
                     },
@@ -244,8 +244,9 @@
                 url =  url.replace(':place_teammate_id', teammate_id);
                 $.ajax({
                     url: url,
-                    data: {'date' : salary_month},
-                    headers: { 'X-XSRF-TOKEN' : '{{\Illuminate\Support\Facades\Crypt::encrypt(csrf_token())}}' },
+                    data: {
+                         '_token' : '{{csrf_token()}}',
+                        'date' : salary_month},
                     error: function() {
 
                     },
