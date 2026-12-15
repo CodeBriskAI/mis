@@ -1,0 +1,47 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Loan;
+use App\Models\Member;
+use App\Models\TimeOff;
+use App\Services\Payroll;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Seeder;
+
+/**
+ * Sample team data for trying the app out: php artisan db:seed --class=DemoSeeder
+ */
+class DemoSeeder extends Seeder
+{
+    public function run(Payroll $payroll): void
+    {
+        $thisMonth = CarbonImmutable::today()->startOfMonth();
+
+        $sara = Member::create([
+            'name' => 'Sara Ahmed', 'designation' => 'Senior Developer', 'joined_on' => $thisMonth->subMonths(14),
+            'salary' => 180000, 'increment_every_months' => 12, 'increment_type' => 'percent', 'increment_value' => 10, 'annual_leave_days' => 14,
+        ]);
+        $bilal = Member::create([
+            'name' => 'Bilal Hussain', 'designation' => 'Designer', 'joined_on' => $thisMonth->subMonths(8),
+            'salary' => 120000, 'increment_every_months' => 6, 'increment_type' => 'fixed', 'increment_value' => 10000, 'annual_leave_days' => 14,
+        ]);
+        $hina = Member::create([
+            'name' => 'Hina Malik', 'designation' => 'QA Engineer', 'joined_on' => $thisMonth->subMonths(3),
+            'salary' => 90000, 'increment_every_months' => 12, 'increment_type' => 'percent', 'increment_value' => 8, 'annual_leave_days' => 12,
+        ]);
+
+        foreach ([$sara, $bilal, $hina] as $member) {
+            $payroll->issue($member, $thisMonth->subMonth(), ['salary' => $member->salary, 'paid_on' => $thisMonth->subDay()]);
+        }
+
+        Loan::create([
+            'member_id' => $bilal->id, 'type' => 'loan', 'amount' => 30000, 'given_on' => $thisMonth->subMonth(),
+            'installment' => 3000, 'deduct_from' => $thisMonth,
+        ]);
+
+        $payroll->payInAdvance($hina, $thisMonth, 2, $thisMonth->subDays(3), 'Paid ahead for two months');
+
+        TimeOff::create(['member_id' => $sara->id, 'start_date' => $thisMonth->addDays(2), 'end_date' => $thisMonth->addDays(2), 'days' => 1, 'type' => 'unpaid', 'reason' => 'Personal']);
+    }
+}
