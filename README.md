@@ -26,6 +26,36 @@ npm run build        # or: composer dev
 
 Optional sample data: `php artisan db:seed --class=DemoSeeder`.
 
+## Bringing data over from the old MIS
+
+Give this app its own empty database (set `DB_DATABASE` in `.env`), then point it at the old one:
+
+```dotenv
+LEGACY_DB_DATABASE=mis          # the old app's database
+# LEGACY_DB_HOST, LEGACY_DB_PORT, LEGACY_DB_USERNAME and LEGACY_DB_PASSWORD
+# default to the DB_* values, so set them only if the old database lives elsewhere.
+```
+
+```bash
+php artisan migrate
+php artisan mis:import-legacy --dry-run   # shows the counts, saves nothing
+php artisan mis:import-legacy
+```
+
+The old database is only read; on MySQL the session is also set to read-only.
+
+What comes over:
+
+- **Teammates → members:** name, email, mobile, designation, joining date, leave allowance and increment interval. Current salary is the old basic pay plus every increment. Father's name, date of birth, address, home phone and hourly rate go into the member's notes. Inactive teammates get a leaving date at the end of their last paid month.
+- **Increments:** each one with the salary before and after it. The increment policy is set to a fixed amount equal to the last increment, which you can change.
+- **Approved leaves → paid time off,** counting 8 hours as a day. Leave requests that were never approved are skipped.
+- **Issued salaries → payslips,** one per month (the latest entry wins if a month was issued twice). Hourly pay is added to the bonus and mentioned in the payslip note.
+- **Admin logins,** with their old passwords. Other logins are skipped, because anyone who can sign in here can see every salary.
+
+What doesn't: projects, timesheets, expenses, callouts, admissions, integrations and permissions.
+
+Running it again skips members that were already imported and picks up new ones. `--fresh` deletes the imported members, with everything recorded on them here, and imports them again (it asks first; `--force` skips the question).
+
 ## Tests
 
 ```bash
