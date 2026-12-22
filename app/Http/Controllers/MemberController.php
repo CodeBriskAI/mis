@@ -51,6 +51,7 @@ class MemberController extends Controller
     public function show(Member $member): Response
     {
         $year = CarbonImmutable::today()->year;
+        $leave = $member->leaveSummary($year);
 
         return Inertia::render('members/show', [
             'member' => [
@@ -79,7 +80,9 @@ class MemberController extends Controller
                     'from_salary' => $r->payslip_id !== null,
                 ]),
             ]),
-            'timeOffs' => $member->timeOffs()->get()->map(fn (TimeOff $t) => self::timeOff($t)),
+            'timeOffs' => $member->timeOffs()->get()->map(fn (TimeOff $t) => self::timeOff($t, $leave['over_by_time_off'][$t->id] ?? 0)),
+            'leave' => collect($leave)->except('over_by_time_off'),
+            'bonuses' => $member->bonuses()->get()->map(fn ($b) => $b->toSummary()),
         ]);
     }
 
@@ -162,6 +165,7 @@ class MemberController extends Controller
             'increment_due_on' => $m->nextIncrementDueOn()?->toDateString(),
             'increment_overdue' => $m->incrementOverdue(),
             'suggested_increment' => $m->suggestedIncrement(),
+            'leave_needs_decision' => $m->leaveSummary(CarbonImmutable::today()->year)['needs_decision'] > 0,
         ];
     }
 
@@ -184,7 +188,7 @@ class MemberController extends Controller
         ];
     }
 
-    public static function timeOff(TimeOff $t): array
+    public static function timeOff(TimeOff $t, float $overDays = 0): array
     {
         return [
             'id' => $t->id,
@@ -195,6 +199,12 @@ class MemberController extends Controller
             'days' => $t->days,
             'type' => $t->type,
             'reason' => $t->reason,
+            'over_days' => $overDays,
+            'over_action' => $t->over_action,
+            'deduct_days' => $t->deduct_days,
+            'deduct_month' => $t->deduct_month?->format('Y-m'),
+            'action_note' => $t->action_note,
+            'action_on' => $t->action_on?->toDateString(),
         ];
     }
 }

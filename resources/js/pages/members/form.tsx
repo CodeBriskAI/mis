@@ -37,9 +37,9 @@ export default function MemberFormPage({ member }: { member: MemberForm | null }
         left_on: member?.left_on ?? '',
         pay_from: member?.pay_from ?? '',
         salary: member?.salary?.toString() ?? '',
-        increment_every_months: member?.increment_every_months?.toString() ?? (editing ? '' : '12'),
-        increment_type: member?.increment_type ?? 'percent',
-        increment_value: member?.increment_value?.toString() ?? (editing ? '' : '10'),
+        increment_every_months: member?.increment_every_months?.toString() ?? (editing ? '' : '6'),
+        increment_type: member?.increment_type ?? 'fixed',
+        increment_value: member?.increment_value?.toString() ?? (editing ? '' : '5000'),
         annual_leave_days: member?.annual_leave_days?.toString() ?? '14',
         notes: member?.notes ?? '',
     });
@@ -137,7 +137,7 @@ export default function MemberFormPage({ member }: { member: MemberForm | null }
                     </fieldset>
 
                     <fieldset className="grid gap-4 sm:grid-cols-3">
-                        <legend className="mb-2 font-medium">Increment policy</legend>
+                        <legend className="mb-2 font-medium">Evaluation and increment term</legend>
                         <Field
                             label="Every (months)"
                             htmlFor="increment_every_months"

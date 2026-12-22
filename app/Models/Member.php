@@ -64,6 +64,11 @@ class Member extends Model
         return $this->hasMany(Loan::class)->orderByDesc('given_on');
     }
 
+    public function bonuses(): HasMany
+    {
+        return $this->hasMany(Bonus::class)->orderByDesc('month')->orderByDesc('id');
+    }
+
     public function repayments(): HasManyThrough
     {
         return $this->hasManyThrough(LoanRepayment::class, Loan::class);
@@ -208,6 +213,39 @@ class Member extends Model
             : rtrim(rtrim(number_format($this->increment_value ?? 0, 2), '0'), '.').'%';
 
         return "{$value} every {$this->increment_every_months} months";
+    }
+
+    /**
+     * Paid leave against the yearly allowance, and how much of each time off went past it.
+     * Leave is counted in date order, so only the days after the allowance ran out are "over".
+     *
+     * @return array{year: int, allowed: int, paid_taken: float, unpaid_taken: float, over: float, over_by_time_off: array<int, float>, needs_decision: int}
+     */
+    public function leaveSummary(int $year): array
+    {
+        $timeOffs = $this->timeOffs()->whereYear('start_date', $year)->reorder('start_date')->orderBy('id')->get();
+        $allowed = (float) $this->annual_leave_days;
+        $used = 0.0;
+        $overBy = [];
+
+        foreach ($timeOffs->where('type', 'paid') as $timeOff) {
+            $before = $used;
+            $used += $timeOff->days;
+            $over = max(0, $used - max($allowed, $before));
+            if ($over > 0) {
+                $overBy[$timeOff->id] = round($over, 1);
+            }
+        }
+
+        return [
+            'year' => $year,
+            'allowed' => (int) $this->annual_leave_days,
+            'paid_taken' => round($used, 1),
+            'unpaid_taken' => round((float) $timeOffs->where('type', 'unpaid')->sum('days'), 1),
+            'over' => round(max(0, $used - $allowed), 1),
+            'over_by_time_off' => $overBy,
+            'needs_decision' => $timeOffs->filter(fn (TimeOff $t) => isset($overBy[$t->id]) && $t->over_action === null)->count(),
+        ];
     }
 
     public function paidLeaveTakenInYear(int $year): float

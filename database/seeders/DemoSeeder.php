@@ -56,6 +56,12 @@ class DemoSeeder extends Seeder
 
         $payroll->payMonths($hina, [$thisMonth, $thisMonth->addMonth()], $thisMonth->subDays(3), 'Paid ahead for two months');
 
+        // Bilal has gone two days past his paid leave for the year.
+        TimeOff::create(['member_id' => $bilal->id, 'start_date' => $thisMonth->subMonths(5), 'end_date' => $thisMonth->subMonths(5)->addDays(11), 'days' => 12, 'type' => 'paid', 'reason' => 'Family wedding']);
+        TimeOff::create(['member_id' => $bilal->id, 'start_date' => $thisMonth->addDays(4), 'end_date' => $thisMonth->addDays(7), 'days' => 4, 'type' => 'paid', 'reason' => 'Sick']);
+
+        $omar->bonuses()->create(['month' => $thisMonth, 'amount' => 20000, 'reason' => 'Project delivered']);
+
         TimeOff::create(['member_id' => $sara->id, 'start_date' => $thisMonth->addDays(2), 'end_date' => $thisMonth->addDays(2), 'days' => 1, 'type' => 'unpaid', 'reason' => 'Personal']);
     }
 }

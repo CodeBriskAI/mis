@@ -14,10 +14,18 @@ interface Row {
     member: MemberSummary;
     status: 'due' | 'paid' | 'advance' | 'not_owed';
     payslip: Payslip | null;
-    this_month: { salary: number; loan_deduction: number; advance_deduction: number; unpaid_leave_deduction: number; net_amount: number } | null;
+    this_month: {
+        salary: number;
+        bonus: number;
+        loan_deduction: number;
+        advance_deduction: number;
+        unpaid_leave_deduction: number;
+        net_amount: number;
+    } | null;
     earlier: { months: string[]; amount: number };
     total_owed: number;
     increment_overdue: boolean;
+    leave_needs_decision: boolean;
     last_paid_month: string | null;
     paid_ahead_until: string | null;
 }
@@ -129,7 +137,7 @@ export default function PayrollIndex({ month, rows, totals }: Props) {
                             {visible.map((r) => {
                                 const p = r.payslip;
                                 const t = r.this_month;
-                                const salary = p ? p.salary + p.bonus : (t?.salary ?? 0);
+                                const salary = p ? p.salary + p.bonus : t ? t.salary + t.bonus : 0;
                                 const deductions = p
                                     ? p.loan_deduction + p.advance_deduction + p.unpaid_leave_deduction + p.other_deduction
                                     : t
@@ -147,7 +155,8 @@ export default function PayrollIndex({ month, rows, totals }: Props) {
                                             <Link href={route('members.show', r.member.id)} className="text-foreground font-medium hover:underline">
                                                 {r.member.name}
                                             </Link>{' '}
-                                            {r.increment_overdue && <IncrementOverdueTag />}
+                                            {r.increment_overdue && <IncrementOverdueTag />}{' '}
+                                            {r.leave_needs_decision && <Tag tone="red">Over leave allowance</Tag>}
                                             {!r.member.active && <div className="text-xs">Left {formatDate(r.member.left_on)}</div>}
                                         </td>
                                         <td>

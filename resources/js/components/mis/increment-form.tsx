@@ -3,10 +3,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatMoney, todayIso } from '@/lib/format';
 import { type MemberSummary } from '@/types/models';
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
-/** Apply an increment. The amount starts at what the policy suggests and can be adjusted. */
+/**
+ * Apply an increment after an evaluation. The amount starts at what the member's term suggests and can be changed,
+ * or the evaluation can end with no increment, which starts the next term from that date.
+ */
 export function IncrementForm({ member, defaultDate }: { member: MemberSummary; defaultDate?: string }) {
     const { data, setData, post, processing, errors, reset } = useForm({
         amount: member.suggested_increment ? String(member.suggested_increment) : '',
@@ -39,6 +42,22 @@ export function IncrementForm({ member, defaultDate }: { member: MemberSummary; 
             </Field>
             <div className="flex items-center gap-3 sm:col-span-3">
                 <Button disabled={processing || !data.amount}>Apply increment</Button>
+                {member.increment_policy && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={processing}
+                        onClick={() =>
+                            router.post(
+                                route('evaluations.skip', member.id),
+                                { effective_on: data.effective_on, note: data.note },
+                                { preserveScroll: true, onSuccess: () => reset('note') },
+                            )
+                        }
+                    >
+                        No increment this time
+                    </Button>
+                )}
                 <span className="text-muted-foreground text-sm">
                     {formatMoney(member.salary)} becomes <span className="text-foreground font-medium">{formatMoney(newSalary)}</span>
                 </span>

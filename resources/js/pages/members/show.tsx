@@ -1,5 +1,7 @@
+import { BonusForm, BonusList } from '@/components/mis/bonus-form';
 import { Field } from '@/components/mis/field';
 import { IncrementForm } from '@/components/mis/increment-form';
+import { LeaveDecision } from '@/components/mis/leave-decision';
 import { LoanForm } from '@/components/mis/loan-form';
 import { Empty, PageBody, PageHeader, Section, StatCard, Table } from '@/components/mis/page';
 import { PayslipTable } from '@/components/mis/payslip-table';
@@ -9,7 +11,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate, formatMoney, formatMonth, todayIso } from '@/lib/format';
-import { type IncrementRow, type LoanSummary, type MemberSummary, type Payslip, type TimeOffRow } from '@/types/models';
+import {
+    type Bonus,
+    type IncrementRow,
+    type LeaveSummary,
+    type LoanSummary,
+    type MemberSummary,
+    type Payslip,
+    type TimeOffRow,
+} from '@/types/models';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
 
@@ -24,6 +34,8 @@ interface Props {
     increments: IncrementRow[];
     loans: LoanWithRepayments[];
     timeOffs: TimeOffRow[];
+    leave: LeaveSummary;
+    bonuses: Bonus[];
 }
 
 function RepaymentForm({ loan }: { loan: LoanSummary }) {
@@ -69,7 +81,8 @@ function confirmDelete(message: string, url: string) {
     }
 }
 
-export default function MemberShow({ member, year, payslips, increments, loans, timeOffs }: Props) {
+export default function MemberShow({ member, year, payslips, increments, loans, timeOffs, leave, bonuses }: Props) {
+    const [showBonusForm, setShowBonusForm] = useState(false);
     const [loanForm, setLoanForm] = useState<'loan' | 'advance' | null>(null);
     const [showTimeOffForm, setShowTimeOffForm] = useState(false);
     const [showIncrementForm, setShowIncrementForm] = useState(member.increment_overdue);
@@ -136,7 +149,20 @@ export default function MemberShow({ member, year, payslips, increments, loans, 
                         }
                         hint={member.increment_policy ?? undefined}
                     />
-                    <StatCard label={`Paid leave left in ${year}`} value={`${leaveLeft} of ${member.annual_leave_days} days`} />
+                    <StatCard
+                        label={`Paid leave in ${year}`}
+                        value={
+                            leave.over > 0 ? (
+                                <span className="flex flex-wrap items-center gap-2">
+                                    {leave.paid_taken} of {leave.allowed} days{' '}
+                                    <Tag tone={leave.needs_decision ? 'red' : 'gray'}>{leave.over} over</Tag>
+                                </span>
+                            ) : (
+                                `${leaveLeft} of ${leave.allowed} days left`
+                            )
+                        }
+                        hint={leave.unpaid_taken ? `${leave.unpaid_taken} unpaid days too` : undefined}
+                    />
                     <StatCard label="Loans and advances left" value={formatMoney(member.outstanding_loans)} />
                 </div>
 
@@ -172,7 +198,13 @@ export default function MemberShow({ member, year, payslips, increments, loans, 
                                     <tr key={i.id}>
                                         <td>{formatDate(i.effective_on)}</td>
                                         <td className="text-right">{formatMoney(i.previous_salary)}</td>
-                                        <td className="text-right text-green-700 dark:text-green-400">+{formatMoney(i.amount)}</td>
+                                        <td className="text-right text-green-700 dark:text-green-400">
+                                            {i.amount === 0 ? (
+                                                <span className="text-muted-foreground">No increment</span>
+                                            ) : (
+                                                `+${formatMoney(i.amount)}`
+                                            )}
+                                        </td>
                                         <td className="text-right font-medium">{formatMoney(i.new_salary)}</td>
                                         <td>{i.note}</td>
                                         <td className="text-right">
@@ -200,6 +232,22 @@ export default function MemberShow({ member, year, payslips, increments, loans, 
 
                 <Section title="Salary history">
                     <PayslipTable payslips={payslips} />
+                </Section>
+
+                <Section
+                    title="Bonuses"
+                    actions={
+                        <Button size="sm" variant={showBonusForm ? 'ghost' : 'outline'} onClick={() => setShowBonusForm(!showBonusForm)}>
+                            {showBonusForm ? 'Close' : 'Add a bonus'}
+                        </Button>
+                    }
+                >
+                    {showBonusForm && (
+                        <div className="mb-6 rounded-lg border p-4">
+                            <BonusForm memberId={member.id} />
+                        </div>
+                    )}
+                    <BonusList bonuses={bonuses} />
                 </Section>
 
                 <Section
@@ -314,7 +362,10 @@ export default function MemberShow({ member, year, payslips, increments, loans, 
                                         </td>
                                         <td className="text-right">{t.days}</td>
                                         <td>{t.type === 'paid' ? <Tag>Paid</Tag> : <Tag tone="amber">Unpaid</Tag>}</td>
-                                        <td>{t.reason}</td>
+                                        <td>
+                                            {t.reason}
+                                            <LeaveDecision timeOff={t} memberName={member.name} allowed={leave.allowed} />
+                                        </td>
                                         <td className="text-right">
                                             <Button
                                                 size="sm"

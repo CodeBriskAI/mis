@@ -60,21 +60,33 @@ class Payroll
             ->whereDate('start_date', '<=', $month->endOfMonth()->toDateString())
             ->sum('days');
 
-        $unpaidDeduction = $unpaidDays > 0 ? round($salary / $month->daysInMonth * $unpaidDays) : 0;
+        // Extra paid-leave days that were chosen to come off this month's salary.
+        $overDays = (float) $member->timeOffs()
+            ->where('over_action', 'deducted')
+            ->whereDate('deduct_month', $month->toDateString())
+            ->sum('deduct_days');
+
+        $deductDays = $unpaidDays + $overDays;
+        $unpaidDeduction = $deductDays > 0 ? round($salary / $month->daysInMonth * $deductDays) : 0;
+
+        $bonuses = $member->bonuses()->whereNull('payslip_id')->whereDate('month', $month->toDateString())->get();
+        $bonus = round((float) $bonuses->sum('amount'), 2);
         $loanDeduction = round($loanRows->where('type', 'loan')->sum('deduction'), 2);
         $advanceDeduction = round($loanRows->where('type', 'advance')->sum('deduction'), 2);
 
         return [
             'month' => $month->format('Y-m'),
             'salary' => $salary,
-            'bonus' => 0,
+            'bonus' => $bonus,
+            'bonuses' => $bonuses->map(fn ($b) => $b->toSummary())->values(),
             'loans' => $loanRows,
             'loan_deduction' => $loanDeduction,
             'advance_deduction' => $advanceDeduction,
             'unpaid_days' => $unpaidDays,
+            'over_allowance_days' => $overDays,
             'unpaid_leave_deduction' => $unpaidDeduction,
             'other_deduction' => 0,
-            'net_amount' => round($salary - $loanDeduction - $advanceDeduction - $unpaidDeduction, 2),
+            'net_amount' => round($salary + $bonus - $loanDeduction - $advanceDeduction - $unpaidDeduction, 2),
             'increment_overdue' => $member->incrementOverdue($month->endOfMonth()),
             'increment_due_on' => $member->nextIncrementDueOn()?->toDateString(),
             'suggested_increment' => $member->suggestedIncrement(),
@@ -161,6 +173,7 @@ class Payroll
                 $deductions = collect($preview['loans'])->mapWithKeys(fn ($l) => [$l['id'] => $l['deduction']])->all();
                 $created[] = $this->issue($member, self::month($preview['month']), [
                     'salary' => $preview['salary'],
+                    'bonus' => $preview['bonus'],
                     'unpaid_leave_deduction' => $preview['unpaid_leave_deduction'],
                     'paid_on' => $paidOn,
                     'note' => $note,
@@ -224,6 +237,9 @@ class Payroll
                 'paid_in_advance' => $paidOn->startOfMonth()->lt($month),
                 'note' => $data['note'] ?? null,
             ]);
+
+            // Bonuses set aside for this month are paid with it.
+            $member->bonuses()->whereNull('payslip_id')->whereDate('month', $month->toDateString())->update(['payslip_id' => $payslip->id]);
 
             foreach ($loanDeductions as $loanId => $amount) {
                 if ((float) $amount > 0) {

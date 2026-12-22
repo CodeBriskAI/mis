@@ -15,6 +15,7 @@ export interface MemberSummary {
     suggested_increment: number;
     outstanding_loans?: number;
     pay_from?: string;
+    leave_needs_decision?: boolean;
 }
 
 export interface Payslip {
@@ -66,6 +67,30 @@ export interface TimeOffRow {
     days: number;
     type: 'paid' | 'unpaid';
     reason: string | null;
+    over_days: number;
+    over_action: 'warned' | 'deducted' | 'allowed' | null;
+    deduct_days: number;
+    deduct_month: string | null;
+    action_note: string | null;
+    action_on: string | null;
+}
+
+export interface LeaveSummary {
+    year: number;
+    allowed: number;
+    paid_taken: number;
+    unpaid_taken: number;
+    over: number;
+    needs_decision: number;
+}
+
+export interface Bonus {
+    id: number;
+    member_id: number;
+    month: string;
+    amount: number;
+    reason: string | null;
+    paid: boolean;
 }
 
 export interface Option {

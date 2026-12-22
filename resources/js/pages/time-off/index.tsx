@@ -1,18 +1,16 @@
+import { LeaveDecision } from '@/components/mis/leave-decision';
 import { Empty, PageBody, PageHeader, Section, Table } from '@/components/mis/page';
 import { Tag } from '@/components/mis/tags';
 import { TimeOffForm } from '@/components/mis/time-off-form';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate } from '@/lib/format';
-import { type Option, type TimeOffRow } from '@/types/models';
+import { type LeaveSummary, type Option, type TimeOffRow } from '@/types/models';
 import { Head, Link, router } from '@inertiajs/react';
 
-interface Balance {
+interface Balance extends LeaveSummary {
     id: number;
     name: string;
-    allowed: number;
-    paid_taken: number;
-    unpaid_taken: number;
 }
 
 export default function TimeOffIndex({
@@ -69,13 +67,18 @@ export default function TimeOffIndex({
                                                 <Link href={route('members.show', b.id)} className="hover:underline">
                                                     {b.name}
                                                 </Link>
+                                                {b.needs_decision > 0 && (
+                                                    <div>
+                                                        <Tag tone="red">Over by {b.over}, needs a decision</Tag>
+                                                    </div>
+                                                )}
                                             </td>
                                             <td className="text-right">
                                                 {b.paid_taken} / {b.allowed}
                                             </td>
                                             <td className="text-right">
-                                                {b.allowed - b.paid_taken < 0 ? (
-                                                    <Tag tone="red">{b.allowed - b.paid_taken}</Tag>
+                                                {b.over > 0 ? (
+                                                    <Tag tone={b.needs_decision ? 'red' : 'gray'}>-{b.over}</Tag>
                                                 ) : (
                                                     b.allowed - b.paid_taken
                                                 )}
@@ -113,7 +116,14 @@ export default function TimeOffIndex({
                                             </td>
                                             <td className="text-right">{t.days}</td>
                                             <td>{t.type === 'paid' ? <Tag>Paid</Tag> : <Tag tone="amber">Unpaid</Tag>}</td>
-                                            <td>{t.reason}</td>
+                                            <td>
+                                                {t.reason}
+                                                <LeaveDecision
+                                                    timeOff={t}
+                                                    memberName={t.member_name ?? ''}
+                                                    allowed={balances.find((b) => b.id === t.member_id)?.allowed}
+                                                />
+                                            </td>
                                             <td className="text-right">
                                                 <Button
                                                     size="sm"

@@ -34,6 +34,11 @@ class Payslip extends Model
         return $this->belongsTo(Member::class);
     }
 
+    public function bonuses(): HasMany
+    {
+        return $this->hasMany(Bonus::class);
+    }
+
     public function repayments(): HasMany
     {
         return $this->hasMany(LoanRepayment::class);

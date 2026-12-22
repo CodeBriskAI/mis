@@ -45,6 +45,7 @@ class PayrollController extends Controller
                 'payslip' => $payslip ? MemberController::payslip($payslip) : null,
                 'this_month' => $thisMonth ? [
                     'salary' => $thisMonth['salary'],
+                    'bonus' => $thisMonth['bonus'],
                     'loan_deduction' => $thisMonth['loan_deduction'],
                     'advance_deduction' => $thisMonth['advance_deduction'],
                     'unpaid_leave_deduction' => $thisMonth['unpaid_leave_deduction'],
@@ -56,6 +57,7 @@ class PayrollController extends Controller
                 ],
                 'total_owed' => round(array_sum(array_column($plan, 'net_amount')), 2),
                 'increment_overdue' => $member->incrementOverdue($month->endOfMonth()),
+                'leave_needs_decision' => $member->leaveSummary($month->year)['needs_decision'] > 0,
                 'last_paid_month' => $member->payslips()->whereDate('month', '<=', $month)->first()?->month->format('Y-m'),
                 'paid_ahead_until' => $member->payslips()->whereDate('month', '>', $month)->first()?->month->format('Y-m'),
             ];
@@ -113,11 +115,12 @@ class PayrollController extends Controller
             'skipLoans' => $skipLoans,
             'plan' => [
                 'months' => array_map(fn ($p) => collect($p)->only([
-                    'month', 'salary', 'loan_deduction', 'advance_deduction', 'unpaid_days', 'unpaid_leave_deduction', 'net_amount',
+                    'month', 'salary', 'bonus', 'loan_deduction', 'advance_deduction', 'unpaid_days', 'over_allowance_days', 'unpaid_leave_deduction', 'net_amount',
                 ])->all(), $plan),
                 'total' => round(array_sum(array_column($plan, 'net_amount')), 2),
             ],
             'loans' => $member->loans()->get()->map(fn (Loan $l) => $l->toSummary())->filter(fn ($l) => $l['balance'] > 0)->values(),
+            'bonuses' => $member->bonuses()->whereNull('payslip_id')->get()->map(fn ($b) => $b->toSummary()),
             'recent' => $member->payslips()->limit(6)->get()->map(fn (Payslip $p) => MemberController::payslip($p)),
             'increments' => $member->increments()->limit(5)->get()->map(fn ($i) => [
                 'id' => $i->id,

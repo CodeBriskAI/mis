@@ -1,4 +1,5 @@
 import InputError from '@/components/input-error';
+import { BonusForm, BonusList } from '@/components/mis/bonus-form';
 import { Field } from '@/components/mis/field';
 import { IncrementForm } from '@/components/mis/increment-form';
 import { PageBody, PageHeader, Section, Table } from '@/components/mis/page';
@@ -9,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate, formatMoney, formatMonth, shiftMonth } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { type LoanSummary, type MemberSummary, type Payslip } from '@/types/models';
+import { type Bonus, type LoanSummary, type MemberSummary, type Payslip } from '@/types/models';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
 
@@ -32,6 +33,8 @@ interface Choice {
 interface PlanMonth {
     month: string;
     salary: number;
+    bonus: number;
+    over_allowance_days: number;
     loan_deduction: number;
     advance_deduction: number;
     unpaid_days: number;
@@ -42,6 +45,8 @@ interface PlanMonth {
 interface Preview {
     month: string;
     salary: number;
+    bonus: number;
+    over_allowance_days: number;
     loans: PreviewLoan[];
     loan_deduction: number;
     unpaid_days: number;
@@ -61,6 +66,7 @@ interface Props {
     skipLoans: number[];
     plan: { months: PlanMonth[]; total: number };
     loans: LoanSummary[];
+    bonuses: Bonus[];
     recent: Payslip[];
     increments: { id: number; effective_on: string; amount: number; new_salary: number }[];
     today: string;
@@ -70,7 +76,7 @@ function IssueForm({ member, month, preview, today }: { member: MemberSummary; m
     const { data, setData, post, processing, errors } = useForm({
         month,
         salary: String(preview.salary),
-        bonus: '0',
+        bonus: String(preview.bonus),
         unpaid_leave_deduction: String(preview.unpaid_leave_deduction),
         other_deduction: '0',
         loans: Object.fromEntries(preview.loans.map((l) => [l.id, String(l.deduction)])) as Record<string, string>,
@@ -139,8 +145,13 @@ function IssueForm({ member, month, preview, today }: { member: MemberSummary; m
                     htmlFor="unpaid"
                     error={errors.unpaid_leave_deduction}
                     hint={
-                        preview.unpaid_days
-                            ? `${preview.unpaid_days} unpaid ${preview.unpaid_days === 1 ? 'day' : 'days'} this month`
+                        preview.unpaid_days || preview.over_allowance_days
+                            ? [
+                                  preview.unpaid_days ? `${preview.unpaid_days} unpaid ${preview.unpaid_days === 1 ? 'day' : 'days'}` : null,
+                                  preview.over_allowance_days ? `${preview.over_allowance_days} days over the leave allowance` : null,
+                              ]
+                                  .filter(Boolean)
+                                  .join(' and ')
                             : 'No unpaid leave this month'
                     }
                 >
@@ -277,14 +288,16 @@ function PayMonthsForm({
                                         {row ? (
                                             <span className="text-muted-foreground flex flex-1 flex-wrap gap-x-4">
                                                 <span>Salary {formatMoney(row.salary)}</span>
+                                                {row.bonus > 0 && <span>Bonus +{formatMoney(row.bonus)}</span>}
                                                 {row.loan_deduction > 0 && <span>Loan -{formatMoney(row.loan_deduction)}</span>}
                                                 {row.advance_deduction > 0 && <span>Advance -{formatMoney(row.advance_deduction)}</span>}
                                                 {row.unpaid_leave_deduction > 0 && (
                                                     <span>
-                                                        Unpaid leave ({row.unpaid_days}d) -{formatMoney(row.unpaid_leave_deduction)}
+                                                        Leave ({row.unpaid_days + row.over_allowance_days}d) -
+                                                        {formatMoney(row.unpaid_leave_deduction)}
                                                     </span>
                                                 )}
-                                                {deductions === 0 && <span>No deductions</span>}
+                                                {deductions === 0 && row.bonus === 0 && <span>No deductions</span>}
                                             </span>
                                         ) : (
                                             <span className="text-muted-foreground flex-1">Not included</span>
@@ -349,6 +362,7 @@ export default function PayrollIssue({
     skipLoans,
     plan,
     loans,
+    bonuses,
     recent,
     increments,
     today,
@@ -521,6 +535,12 @@ export default function PayrollIssue({
                     </div>
 
                     <div className="grid content-start gap-6">
+                        <Section title="Bonuses not paid yet">
+                            <div className="grid gap-4">
+                                <BonusList bonuses={bonuses} />
+                                <BonusForm memberId={member.id} defaultMonth={payslip ? undefined : month} />
+                            </div>
+                        </Section>
                         <Section title="Recent salaries">
                             <PayslipTable payslips={recent} />
                         </Section>
