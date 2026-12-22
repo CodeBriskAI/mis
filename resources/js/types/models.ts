@@ -14,6 +14,7 @@ export interface MemberSummary {
     increment_overdue: boolean;
     suggested_increment: number;
     outstanding_loans?: number;
+    pay_from?: string;
 }
 
 export interface Payslip {
@@ -23,6 +24,7 @@ export interface Payslip {
     salary: number;
     bonus: number;
     loan_deduction: number;
+    advance_deduction: number;
     unpaid_leave_deduction: number;
     other_deduction: number;
     net_amount: number;
@@ -69,4 +71,5 @@ export interface TimeOffRow {
 export interface Option {
     id: number;
     name: string;
+    salary?: number;
 }

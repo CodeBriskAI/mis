@@ -70,7 +70,7 @@ function confirmDelete(message: string, url: string) {
 }
 
 export default function MemberShow({ member, year, payslips, increments, loans, timeOffs }: Props) {
-    const [showLoanForm, setShowLoanForm] = useState(false);
+    const [loanForm, setLoanForm] = useState<'loan' | 'advance' | null>(null);
     const [showTimeOffForm, setShowTimeOffForm] = useState(false);
     const [showIncrementForm, setShowIncrementForm] = useState(member.increment_overdue);
     const currentMonth = todayIso().slice(0, 7);
@@ -205,14 +205,25 @@ export default function MemberShow({ member, year, payslips, increments, loans, 
                 <Section
                     title="Loans and advances"
                     actions={
-                        <Button size="sm" variant={showLoanForm ? 'ghost' : 'outline'} onClick={() => setShowLoanForm(!showLoanForm)}>
-                            {showLoanForm ? 'Close' : 'Give loan or advance'}
-                        </Button>
+                        loanForm ? (
+                            <Button size="sm" variant="ghost" onClick={() => setLoanForm(null)}>
+                                Close
+                            </Button>
+                        ) : (
+                            <div className="flex gap-2">
+                                <Button size="sm" variant="outline" onClick={() => setLoanForm('loan')}>
+                                    Give a loan
+                                </Button>
+                                <Button size="sm" variant="outline" onClick={() => setLoanForm('advance')}>
+                                    Give a salary advance
+                                </Button>
+                            </div>
+                        )
                     }
                 >
-                    {showLoanForm && (
+                    {loanForm && (
                         <div className="mb-6 rounded-lg border p-4">
-                            <LoanForm memberId={member.id} />
+                            <LoanForm key={loanForm} type={loanForm} member={{ id: member.id, name: member.name, salary: member.salary }} />
                         </div>
                     )}
                     {loans.length === 0 ? (
@@ -223,8 +234,8 @@ export default function MemberShow({ member, year, payslips, increments, loans, 
                                 <div key={l.id} className="rounded-lg border p-4">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div>
-                                            <span className="font-medium capitalize">{l.type}</span> of {formatMoney(l.amount)} on{' '}
-                                            {formatDate(l.given_on)}{' '}
+                                            <span className="font-medium">{l.type === 'advance' ? 'Salary advance' : 'Loan'}</span> of{' '}
+                                            {formatMoney(l.amount)} on {formatDate(l.given_on)}{' '}
                                             {l.balance > 0 ? <Tag tone="amber">{formatMoney(l.balance)} left</Tag> : <Tag tone="green">Repaid</Tag>}
                                             <div className="text-muted-foreground text-sm">
                                                 {formatMoney(l.installment)} from each salary starting {formatMonth(l.deduct_from)}

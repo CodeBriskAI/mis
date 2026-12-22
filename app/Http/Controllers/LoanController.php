@@ -27,7 +27,7 @@ class LoanController extends Controller
         return Inertia::render('loans/index', [
             'loans' => $loans,
             'showSettled' => $showSettled,
-            'members' => Member::activeIn(CarbonImmutable::today())->orderBy('name')->get(['id', 'name']),
+            'members' => Member::activeIn(CarbonImmutable::today())->orderBy('name')->get(['id', 'name', 'salary']),
         ]);
     }
 
@@ -47,7 +47,7 @@ class LoanController extends Controller
 
         Loan::create($data);
 
-        return back()->with('success', ucfirst($data['type']).' recorded.');
+        return back()->with('success', $data['type'] === 'advance' ? 'Salary advance recorded.' : 'Loan recorded.');
     }
 
     public function destroy(Loan $loan): RedirectResponse

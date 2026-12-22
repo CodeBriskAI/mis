@@ -30,7 +30,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('payroll', [PayrollController::class, 'index'])->name('payroll.index');
     Route::get('payroll/members/{member}', [PayrollController::class, 'create'])->name('payroll.create');
     Route::post('payroll/members/{member}', [PayrollController::class, 'store'])->name('payroll.store');
-    Route::post('payroll/members/{member}/advance', [PayrollController::class, 'advance'])->name('payroll.advance');
+    Route::post('payroll/members/{member}/pay', [PayrollController::class, 'pay'])->name('payroll.pay');
     Route::delete('payslips/{payslip}', [PayrollController::class, 'destroy'])->name('payslips.destroy');
 });
 

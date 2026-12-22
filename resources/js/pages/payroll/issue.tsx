@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate, formatMoney, formatMonth, shiftMonth } from '@/lib/format';
-import { type MemberSummary, type Payslip } from '@/types/models';
+import { cn } from '@/lib/utils';
+import { type LoanSummary, type MemberSummary, type Payslip } from '@/types/models';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
 
@@ -20,6 +21,22 @@ interface PreviewLoan {
     installment: number;
     deduction: number;
     note: string | null;
+}
+
+interface Choice {
+    month: string;
+    kind: 'past' | 'current' | 'ahead';
+    owed: boolean;
+}
+
+interface PlanMonth {
+    month: string;
+    salary: number;
+    loan_deduction: number;
+    advance_deduction: number;
+    unpaid_days: number;
+    unpaid_leave_deduction: number;
+    net_amount: number;
 }
 
 interface Preview {
@@ -35,10 +52,15 @@ interface Preview {
 }
 
 interface Props {
-    member: MemberSummary;
+    member: MemberSummary & { pay_from: string };
     month: string;
-    preview: Preview;
+    preview: Preview | null;
     payslip: Payslip | null;
+    choices: Choice[];
+    selected: string[];
+    skipLoans: number[];
+    plan: { months: PlanMonth[]; total: number };
+    loans: LoanSummary[];
     recent: Payslip[];
     increments: { id: number; effective_on: string; amount: number; new_salary: number }[];
     today: string;
@@ -88,11 +110,11 @@ function IssueForm({ member, month, preview, today }: { member: MemberSummary; m
 
             {preview.loans.length > 0 && (
                 <div className="grid gap-3">
-                    <div className="text-sm font-medium">Loan and advance deductions</div>
+                    <div className="text-sm font-medium">Loan and salary advance deductions</div>
                     {preview.loans.map((l) => (
                         <div key={l.id} className="grid items-center gap-2 sm:grid-cols-[1fr_12rem]">
                             <div className="text-sm">
-                                <span className="capitalize">{l.type}</span> of {formatMoney(l.amount)}, {formatMoney(l.balance)} left
+                                {l.type === 'advance' ? 'Salary advance' : 'Loan'} of {formatMoney(l.amount)}, {formatMoney(l.balance)} left
                                 <span className="text-muted-foreground"> · usually {formatMoney(l.installment)}</span>
                                 {l.note && <span className="text-muted-foreground"> · {l.note}</span>}
                             </div>
@@ -155,55 +177,186 @@ function IssueForm({ member, month, preview, today }: { member: MemberSummary; m
                     <div className="text-muted-foreground text-sm">Net to pay</div>
                     <div className="text-2xl font-semibold">{formatMoney(net)}</div>
                 </div>
-                <Button size="lg" disabled={processing}>
-                    Issue {formatMonth(month)} salary
+                <Button size="lg" variant="outline" disabled={processing}>
+                    Pay {formatMonth(month)} with these amounts
                 </Button>
             </div>
         </form>
     );
 }
 
-function AdvanceForm({ member, month, today }: { member: MemberSummary; month: string; today: string }) {
-    const { data, setData, post, processing, errors } = useForm({ from: shiftMonth(month, 1), months: '2', paid_on: today, note: '' });
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function PayMonthsForm({
+    member,
+    month,
+    choices,
+    selected,
+    skipLoans,
+    plan,
+    loans,
+    today,
+}: Pick<Props, 'member' | 'month' | 'choices' | 'selected' | 'skipLoans' | 'plan' | 'loans' | 'today'>) {
+    const { data, setData, post, processing, errors } = useForm({
+        months: selected,
+        skip_loans: skipLoans,
+        paid_on: today,
+        note: '',
+        return_month: month,
+    });
+    const [loading, setLoading] = useState(false);
+
+    // Ask the server for the breakdown of the chosen months, so deductions are worked out the same way they will be saved.
+    const refresh = (months: string[], skip: number[]) => {
+        setData((d) => ({ ...d, months, skip_loans: skip }));
+        router.get(
+            route('payroll.create', { member: member.id }),
+            { month, months: months.length ? months : [''], skip_loans: skip },
+            {
+                only: ['plan', 'selected', 'skipLoans'],
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setLoading(true),
+                onFinish: () => setLoading(false),
+            },
+        );
+    };
+
+    const toggleMonth = (m: string) => {
+        const months = data.months.includes(m) ? data.months.filter((x) => x !== m) : [...data.months, m].sort();
+        refresh(months, data.skip_loans);
+    };
+    const toggleLoan = (id: number) => {
+        const skip = data.skip_loans.includes(id) ? data.skip_loans.filter((x) => x !== id) : [...data.skip_loans, id];
+        refresh(data.months, skip);
+    };
+
+    const byMonth = Object.fromEntries(plan.months.map((p) => [p.month, p]));
+    const groups: [string, Choice[]][] = [
+        ['Pending from earlier months', choices.filter((c) => c.kind === 'past' && c.owed)],
+        ['This month', choices.filter((c) => c.kind === 'current')],
+        ['Pay ahead', choices.filter((c) => c.kind === 'ahead')],
+        ['Before salary was tracked', choices.filter((c) => c.kind === 'past' && !c.owed)],
+    ];
+    const count = plan.months.length;
+    const allErrors = errors as Record<string, string>;
+
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        post(route('payroll.advance', member.id));
+        post(route('payroll.pay', member.id), { preserveScroll: true });
     };
-    const count = Math.max(1, Number(data.months || 1));
+
+    if (choices.length === 0) {
+        return <p className="text-muted-foreground text-sm">Nothing is owed, and there are no months left to pay ahead.</p>;
+    }
+
     return (
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-3">
-            <Field label="From month" htmlFor="adv-from" error={errors.from}>
-                <Input id="adv-from" type="month" value={data.from} onChange={(e) => setData('from', e.target.value)} required />
-            </Field>
-            <Field label="Number of months" htmlFor="adv-months" error={errors.months}>
-                <Input
-                    id="adv-months"
-                    type="number"
-                    min="1"
-                    max="24"
-                    value={data.months}
-                    onChange={(e) => setData('months', e.target.value)}
-                    required
-                />
-            </Field>
-            <Field label="Paid on" htmlFor="adv-paid" error={errors.paid_on}>
-                <Input id="adv-paid" type="date" value={data.paid_on} onChange={(e) => setData('paid_on', e.target.value)} required />
-            </Field>
-            <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
-                <Button variant="outline" disabled={processing}>
-                    Pay {count} {count === 1 ? 'month' : 'months'} ahead
+        <form onSubmit={submit} className="grid gap-6">
+            <p className="text-muted-foreground text-sm">
+                Tick every month this payment covers. Months you leave unticked stay pending. Salary is counted as owed from{' '}
+                {formatMonth(member.pay_from)}; you can change that on the member's edit page.
+            </p>
+
+            {groups
+                .filter(([, items]) => items.length > 0)
+                .map(([title, items]) => (
+                    <div key={title} className="grid gap-2">
+                        <div className="text-sm font-medium">{title}</div>
+                        <div className="grid gap-1">
+                            {items.map((c) => {
+                                const row = byMonth[c.month];
+                                const deductions = row ? row.loan_deduction + row.advance_deduction + row.unpaid_leave_deduction : 0;
+                                return (
+                                    <label
+                                        key={c.month}
+                                        className="hover:bg-muted/50 flex cursor-pointer flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-sm"
+                                    >
+                                        <input type="checkbox" checked={data.months.includes(c.month)} onChange={() => toggleMonth(c.month)} />
+                                        <span className="w-28 font-medium">{formatMonth(c.month)}</span>
+                                        {row ? (
+                                            <span className="text-muted-foreground flex flex-1 flex-wrap gap-x-4">
+                                                <span>Salary {formatMoney(row.salary)}</span>
+                                                {row.loan_deduction > 0 && <span>Loan -{formatMoney(row.loan_deduction)}</span>}
+                                                {row.advance_deduction > 0 && <span>Advance -{formatMoney(row.advance_deduction)}</span>}
+                                                {row.unpaid_leave_deduction > 0 && (
+                                                    <span>
+                                                        Unpaid leave ({row.unpaid_days}d) -{formatMoney(row.unpaid_leave_deduction)}
+                                                    </span>
+                                                )}
+                                                {deductions === 0 && <span>No deductions</span>}
+                                            </span>
+                                        ) : (
+                                            <span className="text-muted-foreground flex-1">Not included</span>
+                                        )}
+                                        {row && <span className="ml-auto font-medium">{formatMoney(row.net_amount)}</span>}
+                                    </label>
+                                );
+                            })}
+                        </div>
+                    </div>
+                ))}
+
+            {loans.length > 0 && (
+                <div className="grid gap-2">
+                    <div className="text-sm font-medium">Deductions</div>
+                    {loans.map((l) => (
+                        <label key={l.id} className="flex items-center gap-3 text-sm">
+                            <input type="checkbox" checked={!data.skip_loans.includes(l.id)} onChange={() => toggleLoan(l.id)} />
+                            <span>
+                                Take {formatMoney(l.installment)} from each salary for the {l.type === 'advance' ? 'salary advance' : 'loan'} of{' '}
+                                {formatMoney(l.amount)}
+                                <span className="text-muted-foreground">
+                                    {' '}
+                                    · {formatMoney(l.balance)} left, from {formatMonth(l.deduct_from)}
+                                </span>
+                            </span>
+                        </label>
+                    ))}
+                </div>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Paid on" htmlFor="pay-paid-on" error={errors.paid_on}>
+                    <Input id="pay-paid-on" type="date" value={data.paid_on} onChange={(e) => setData('paid_on', e.target.value)} required />
+                </Field>
+                <Field label="Note" htmlFor="pay-note" error={errors.note}>
+                    <Input id="pay-note" value={data.note} onChange={(e) => setData('note', e.target.value)} placeholder="Optional" />
+                </Field>
+            </div>
+            <InputError message={allErrors.months ?? allErrors['months.0'] ?? allErrors.loans} />
+
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4">
+                <div>
+                    <div className="text-muted-foreground text-sm">{count ? `${plural(count, 'month')}, after deductions` : 'No months ticked'}</div>
+                    <div className={cn('text-2xl font-semibold', loading && 'opacity-50')}>{formatMoney(plan.total)}</div>
+                </div>
+                <Button size="lg" disabled={processing || loading || count === 0}>
+                    {count <= 1 ? `Pay ${count ? formatMonth(plan.months[0].month) : ''}` : `Pay ${count} months`}
                 </Button>
-                <span className="text-muted-foreground text-sm">
-                    {formatMonth(data.from)} to {formatMonth(shiftMonth(data.from, count - 1))}, about {formatMoney(member.salary * count)} at the
-                    current salary. Those months will show as paid.
-                </span>
             </div>
         </form>
     );
 }
 
-export default function PayrollIssue({ member, month, preview, payslip, recent, increments, today }: Props) {
-    const [showIncrement, setShowIncrement] = useState(preview.increment_overdue);
+export default function PayrollIssue({
+    member,
+    month,
+    preview,
+    payslip,
+    choices,
+    selected,
+    skipLoans,
+    plan,
+    loans,
+    recent,
+    increments,
+    today,
+}: Props) {
+    const [showSingle, setShowSingle] = useState(false);
+    const [showIncrement, setShowIncrement] = useState(preview?.increment_overdue ?? false);
+    const incrementOverdue = preview?.increment_overdue ?? member.increment_overdue;
+    const incrementDueOn = preview?.increment_due_on ?? member.increment_due_on;
     const goTo = (m: string) => router.get(route('payroll.create', { member: member.id, month: m }));
 
     return (
@@ -236,23 +389,21 @@ export default function PayrollIssue({ member, month, preview, payslip, recent, 
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                     <span>Salary {formatMoney(member.salary)}</span>
                     {member.increment_policy && <Tag>{member.increment_policy}</Tag>}
-                    {preview.increment_overdue ? (
+                    {incrementOverdue ? (
                         <>
                             <IncrementOverdueTag />
                             <span className="text-muted-foreground">
-                                Due {formatDate(preview.increment_due_on)}, suggested {formatMoney(preview.suggested_increment)}
+                                Due {formatDate(incrementDueOn)}, suggested {formatMoney(member.suggested_increment)}
                             </span>
                         </>
                     ) : (
-                        preview.increment_due_on && (
-                            <span className="text-muted-foreground">Next increment {formatDate(preview.increment_due_on)}</span>
-                        )
+                        incrementDueOn && <span className="text-muted-foreground">Next increment {formatDate(incrementDueOn)}</span>
                     )}
                 </div>
 
-                {(preview.increment_overdue || showIncrement) && !payslip && (
+                {(incrementOverdue || showIncrement) && !payslip && (
                     <Section
-                        title={preview.increment_overdue ? 'Increment is overdue' : 'Apply increment'}
+                        title={incrementOverdue ? 'Increment is overdue' : 'Apply increment'}
                         actions={
                             <Button size="sm" variant="ghost" onClick={() => setShowIncrement(!showIncrement)}>
                                 {showIncrement ? 'Hide' : 'Adjust and apply'}
@@ -260,10 +411,10 @@ export default function PayrollIssue({ member, month, preview, payslip, recent, 
                         }
                     >
                         {showIncrement ? (
-                            <IncrementForm member={member} defaultDate={preview.increment_due_on ?? today} key={member.salary} />
+                            <IncrementForm member={member} defaultDate={incrementDueOn ?? today} key={member.salary} />
                         ) : (
                             <p className="text-muted-foreground text-sm">
-                                You can adjust the amount before applying it, or issue the salary without it.
+                                You can adjust the amount before applying it, or pay the salary without it.
                             </p>
                         )}
                     </Section>
@@ -272,7 +423,7 @@ export default function PayrollIssue({ member, month, preview, payslip, recent, 
                 <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
                     <div className="grid content-start gap-6">
                         {payslip ? (
-                            <Section title={payslip.paid_in_advance ? 'Paid in advance' : 'Already paid'}>
+                            <Section title={payslip.paid_in_advance ? `${formatMonth(month)} was paid ahead` : `${formatMonth(month)} is paid`}>
                                 <Table>
                                     <tbody>
                                         <tr>
@@ -287,8 +438,14 @@ export default function PayrollIssue({ member, month, preview, payslip, recent, 
                                         )}
                                         {payslip.loan_deduction > 0 && (
                                             <tr>
-                                                <td>Loan deductions</td>
+                                                <td>Loan repayment</td>
                                                 <td className="text-right">-{formatMoney(payslip.loan_deduction)}</td>
+                                            </tr>
+                                        )}
+                                        {payslip.advance_deduction > 0 && (
+                                            <tr>
+                                                <td>Salary advance recovered</td>
+                                                <td className="text-right">-{formatMoney(payslip.advance_deduction)}</td>
                                             </tr>
                                         )}
                                         {payslip.unpaid_leave_deduction > 0 && (
@@ -328,15 +485,39 @@ export default function PayrollIssue({ member, month, preview, payslip, recent, 
                                     </Button>
                                 </div>
                             </Section>
-                        ) : (
-                            <Section title="Issue salary">
-                                <IssueForm key={`${month}-${preview.salary}`} member={member} month={month} preview={preview} today={today} />
+                        ) : null}
+
+                        <Section title="Pay salary">
+                            <PayMonthsForm
+                                member={member}
+                                month={month}
+                                choices={choices}
+                                selected={selected}
+                                skipLoans={skipLoans}
+                                plan={plan}
+                                loans={loans}
+                                today={today}
+                            />
+                        </Section>
+
+                        {preview && (
+                            <Section
+                                title={`Change amounts for ${formatMonth(month)} only`}
+                                actions={
+                                    <Button size="sm" variant="ghost" onClick={() => setShowSingle(!showSingle)}>
+                                        {showSingle ? 'Hide' : 'Show'}
+                                    </Button>
+                                }
+                            >
+                                {showSingle ? (
+                                    <IssueForm key={`${month}-${preview.salary}`} member={member} month={month} preview={preview} today={today} />
+                                ) : (
+                                    <p className="text-muted-foreground text-sm">
+                                        Add a bonus, change a deduction or set a different salary for this one month.
+                                    </p>
+                                )}
                             </Section>
                         )}
-
-                        <Section title="Pay salary in advance">
-                            <AdvanceForm member={member} month={month} today={today} />
-                        </Section>
                     </div>
 
                     <div className="grid content-start gap-6">

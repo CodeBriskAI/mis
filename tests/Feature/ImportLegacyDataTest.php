@@ -194,7 +194,11 @@ class ImportLegacyDataTest extends TestCase
         $this->assertEquals(3000, $payslips[1]->bonus);
         $this->assertSame('2025-03-02', $payslips[1]->paid_on->toDateString());
 
+        // Salary counts as owed from the month after the last one the old app recorded.
+        $this->assertSame('2025-03-01', $ali->fresh()->pay_from->toDateString());
+
         $sana = Member::where('legacy_teammate_id', 2)->firstOrFail();
+        $this->assertSame([], $sana->pendingMonths(now()));
         $this->assertSame('2025-05-31', $sana->left_on->toDateString());
         $this->assertFalse($sana->isActive());
 

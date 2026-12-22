@@ -11,7 +11,14 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Dashboard', href: '/dashboard' 
 
 interface Props {
     month: string;
-    stats: { members: number; monthly_payroll: number; to_pay_count: number; to_pay_amount: number; loans_outstanding: number };
+    stats: {
+        members: number;
+        monthly_payroll: number;
+        to_pay_count: number;
+        to_pay_amount: number;
+        to_pay_months: number;
+        loans_outstanding: number;
+    };
     overdueIncrements: MemberSummary[];
     loans: LoanSummary[];
 }
@@ -33,7 +40,11 @@ export default function Dashboard({ month, stats, overdueIncrements, loans }: Pr
 
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <StatCard label="Active members" value={stats.members} hint={`${formatMoney(stats.monthly_payroll)} in monthly salaries`} />
-                    <StatCard label="Still to pay this month" value={stats.to_pay_count} hint={formatMoney(stats.to_pay_amount)} />
+                    <StatCard
+                        label="Still to pay"
+                        value={formatMoney(stats.to_pay_amount)}
+                        hint={`${stats.to_pay_count} ${stats.to_pay_count === 1 ? 'member' : 'members'}, ${stats.to_pay_months} ${stats.to_pay_months === 1 ? 'month' : 'months'} including any left pending`}
+                    />
                     <StatCard label="Increments overdue" value={overdueIncrements.length} />
                     <StatCard label="Loans and advances outstanding" value={formatMoney(stats.loans_outstanding)} />
                 </div>

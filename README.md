@@ -6,9 +6,11 @@ Team, salary and payroll management for a small team. Built with Laravel and the
 
 - **Team members**: details, joining and leaving dates, monthly salary, paid leave allowance and an increment policy.
 - **Increment policy**: every N months, either a percentage of salary or a fixed amount. When an increment is due the member gets an "Increment overdue" tag. You can adjust the suggested amount before applying it, and the latest increment can be undone. Salary history is kept, so past months use the salary that applied then.
-- **Monthly pay** (`/payroll`): for any month, who to pay, who is already paid and who was paid in advance, with totals. Each member's issue page shows the salary, loan deductions, unpaid leave deduction, bonus and other deductions before you issue it.
-- **Loans and advances**: give an amount and set how much to deduct from each salary, starting from a chosen month (for example 3,000 a month). Deductions are suggested on each salary and can be changed; cash repayments can be recorded too. Removing an issued salary puts its deduction back on the loan.
-- **Salary in advance**: pay one or more future months at once. Those months then show as "Paid in advance" and drop out of the to-pay list.
+- **Owed and pending salaries**: each member has a "Salary owed from" month. From that month on, every month without a salary counts as pending, so a month you don't pay simply carries forward. Nothing can be paid twice for the same month.
+- **Monthly pay** (`/payroll`): for any month, who is due, who is already paid or paid ahead, and what is still pending from earlier months (which months, and how much after deductions), with totals. Members who have left still show while they are owed anything.
+- **Paying one or several months**: the member's pay page lists pending months, this month and up to six months ahead. Tick the months a payment covers (for example four months at once after a member waited three) and it records one salary per month, with loan and advance deductions worked out month by month. Months paid ahead show as "Paid ahead" and drop out of later to-pay lists. A single month can also be paid with its own bonus, deductions or salary.
+- **Loans**: money lent, repaid by a fixed amount from every salary from a chosen month until it is cleared.
+- **Salary advances**: part of a coming salary paid early, such as half of next month. It is taken back from the next salary, or spread over a few, and shows separately from loan repayments on each salary. Any deduction can be left out of a payment, and cash repayments can be recorded too. Removing a salary puts its deductions back.
 - **Time off**: paid and unpaid leave with yearly balances. Unpaid days are suggested as a deduction on that month's salary.
 
 Only the first account can sign up; after that, registration is closed.
@@ -53,6 +55,8 @@ What comes over:
 - **Admin logins,** with their old passwords. Other logins are skipped, because anyone who can sign in here can see every salary.
 
 What doesn't: projects, timesheets, expenses, callouts, admissions, integrations and permissions.
+
+Salary counts as owed from the month after the last salary the old app recorded for each member (or from this month if it recorded none). If the old app stopped being used for some months, move "Salary owed from" on the member's edit page.
 
 Running it again skips members that were already imported and picks up new ones. `--fresh` deletes the imported members, with everything recorded on them here, and imports them again (it asks first; `--force` skips the question).
 

@@ -16,6 +16,7 @@ interface MemberForm {
     designation: string | null;
     joined_on: string;
     left_on: string | null;
+    pay_from: string;
     salary: number;
     increment_every_months: number | null;
     increment_type: 'percent' | 'fixed';
@@ -34,6 +35,7 @@ export default function MemberFormPage({ member }: { member: MemberForm | null }
         designation: member?.designation ?? '',
         joined_on: member?.joined_on ?? todayIso(),
         left_on: member?.left_on ?? '',
+        pay_from: member?.pay_from ?? '',
         salary: member?.salary?.toString() ?? '',
         increment_every_months: member?.increment_every_months?.toString() ?? (editing ? '' : '12'),
         increment_type: member?.increment_type ?? 'percent',
@@ -110,6 +112,18 @@ export default function MemberFormPage({ member }: { member: MemberForm | null }
                                 disabled={editing && member.has_increments}
                                 required
                             />
+                        </Field>
+                        <Field
+                            label="Salary owed from"
+                            htmlFor="pay_from"
+                            error={errors.pay_from}
+                            hint={
+                                editing
+                                    ? 'Months from here on without a salary show as pending.'
+                                    : 'Leave empty to start from the month they joined, or this month if they joined earlier.'
+                            }
+                        >
+                            <Input id="pay_from" type="month" value={data.pay_from} onChange={(e) => setData('pay_from', e.target.value)} />
                         </Field>
                         <Field label="Paid leave days per year" htmlFor="annual_leave_days" error={errors.annual_leave_days}>
                             <Input

@@ -90,6 +90,7 @@ class MemberController extends Controller
                 ...$member->only(['id', 'name', 'email', 'phone', 'designation', 'salary', 'increment_every_months', 'increment_type', 'increment_value', 'annual_leave_days', 'notes']),
                 'joined_on' => $member->joined_on->toDateString(),
                 'left_on' => $member->left_on?->toDateString(),
+                'pay_from' => $member->payFromMonth()->format('Y-m'),
                 'has_increments' => $member->increments()->exists(),
             ],
         ]);
@@ -126,6 +127,7 @@ class MemberController extends Controller
             'designation' => ['nullable', 'string', 'max:255'],
             'joined_on' => ['required', 'date'],
             'left_on' => ['nullable', 'date', 'after_or_equal:joined_on'],
+            'pay_from' => ['nullable', 'date_format:Y-m'],
             'salary' => ['required', 'numeric', 'min:0'],
             'increment_every_months' => ['nullable', 'integer', 'min:1', 'max:120'],
             'increment_type' => ['required', Rule::in(['percent', 'fixed'])],
@@ -137,6 +139,8 @@ class MemberController extends Controller
         // The form always sends every field; anything left out means "cleared".
         $data += array_fill_keys(['email', 'phone', 'designation', 'left_on', 'increment_every_months', 'increment_value', 'notes'], null);
         $data['annual_leave_days'] ??= 0;
+        // Left empty, the model picks the month they joined (or this month, for someone who joined earlier).
+        $data['pay_from'] = filled($data['pay_from'] ?? null) ? CarbonImmutable::createFromFormat('Y-m-d', $data['pay_from'].'-01') : null;
 
         return $data;
     }
@@ -170,6 +174,7 @@ class MemberController extends Controller
             'salary' => $p->salary,
             'bonus' => $p->bonus,
             'loan_deduction' => $p->loan_deduction,
+            'advance_deduction' => $p->advance_deduction,
             'unpaid_leave_deduction' => $p->unpaid_leave_deduction,
             'other_deduction' => $p->other_deduction,
             'net_amount' => $p->net_amount,

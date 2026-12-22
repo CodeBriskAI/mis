@@ -12,9 +12,11 @@ import { useState } from 'react';
 
 interface Row {
     member: MemberSummary;
-    status: 'due' | 'paid' | 'advance';
+    status: 'due' | 'paid' | 'advance' | 'not_owed';
     payslip: Payslip | null;
-    preview: { salary: number; loan_deduction: number; unpaid_leave_deduction: number; net_amount: number } | null;
+    this_month: { salary: number; loan_deduction: number; advance_deduction: number; unpaid_leave_deduction: number; net_amount: number } | null;
+    earlier: { months: string[]; amount: number };
+    total_owed: number;
     increment_overdue: boolean;
     last_paid_month: string | null;
     paid_ahead_until: string | null;
@@ -23,16 +25,34 @@ interface Row {
 interface Props {
     month: string;
     rows: Row[];
-    totals: { to_pay: number; to_pay_count: number; paid: number; paid_count: number };
+    totals: {
+        this_month: number;
+        this_month_count: number;
+        earlier: number;
+        earlier_count: number;
+        to_pay: number;
+        to_pay_count: number;
+        paid: number;
+        paid_count: number;
+        settled_count: number;
+    };
 }
 
-type Filter = 'all' | 'due' | 'paid';
+type Filter = 'all' | 'owing' | 'settled';
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function monthSpan(months: string[]): string {
+    if (months.length === 1) return formatMonth(months[0]);
+    return `${formatMonth(months[0])} to ${formatMonth(months[months.length - 1])}`;
+}
 
 export default function PayrollIndex({ month, rows, totals }: Props) {
     const [filter, setFilter] = useState<Filter>('all');
     const goTo = (m: string) => router.get(route('payroll.index'), { month: m }, { preserveState: false });
 
-    const visible = rows.filter((r) => filter === 'all' || (filter === 'due' ? r.status === 'due' : r.status !== 'due'));
+    const owing = (r: Row) => r.status === 'due' || r.earlier.months.length > 0;
+    const visible = rows.filter((r) => filter === 'all' || (filter === 'owing' ? owing(r) : !owing(r)));
 
     return (
         <AppLayout breadcrumbs={[{ title: 'Monthly pay', href: route('payroll.index', { month }) }]}>
@@ -40,7 +60,7 @@ export default function PayrollIndex({ month, rows, totals }: Props) {
             <PageBody>
                 <PageHeader
                     title={`Pay for ${formatMonth(month)}`}
-                    description="Who to pay this month, and who is already paid or paid ahead."
+                    description="Who to pay, who is already paid or paid ahead, and salaries still pending from earlier months."
                     actions={
                         <div className="flex items-center gap-1">
                             <Button variant="outline" size="icon" onClick={() => goTo(shiftMonth(month, -1))} aria-label="Previous month">
@@ -54,79 +74,115 @@ export default function PayrollIndex({ month, rows, totals }: Props) {
                     }
                 />
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-3">
                     <StatCard
-                        label="To pay"
-                        value={formatMoney(totals.to_pay)}
-                        hint={`${totals.to_pay_count} ${totals.to_pay_count === 1 ? 'member' : 'members'}`}
+                        label={`Due for ${formatMonth(month)}`}
+                        value={formatMoney(totals.this_month)}
+                        hint={`${plural(totals.this_month_count, 'member')}, after loan and advance deductions`}
                     />
                     <StatCard
-                        label="Already paid"
+                        label="Pending from earlier months"
+                        value={formatMoney(totals.earlier)}
+                        hint={totals.earlier_count ? `${plural(totals.earlier_count, 'member')} waiting` : 'Nothing left pending'}
+                    />
+                    <StatCard
+                        label={`Already paid for ${formatMonth(month)}`}
                         value={formatMoney(totals.paid)}
-                        hint={`${totals.paid_count} ${totals.paid_count === 1 ? 'member' : 'members'}, including any paid in advance`}
+                        hint={`${plural(totals.paid_count, 'member')}, including any paid ahead`}
                     />
                 </div>
 
-                <div className="flex gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                     {(
                         [
                             ['all', `All (${rows.length})`],
-                            ['due', `To pay (${totals.to_pay_count})`],
-                            ['paid', `Don't pay (${totals.paid_count})`],
+                            ['owing', `To pay (${totals.to_pay_count})`],
+                            ['settled', `Paid up (${totals.settled_count})`],
                         ] as [Filter, string][]
                     ).map(([key, label]) => (
                         <Button key={key} size="sm" variant={filter === key ? 'default' : 'outline'} onClick={() => setFilter(key)}>
                             {label}
                         </Button>
                     ))}
+                    <span className="text-muted-foreground ml-2 text-sm">
+                        {formatMoney(totals.to_pay)} in all. Anyone you don't pay stays pending and carries into next month.
+                    </span>
                 </div>
 
                 {visible.length === 0 ? (
-                    <Empty>{rows.length === 0 ? 'No members were on the team this month.' : 'Nobody in this list.'}</Empty>
+                    <Empty>{rows.length === 0 ? 'Nobody was owed a salary for this month.' : 'Nobody in this list.'}</Empty>
                 ) : (
                     <Table>
                         <thead>
                             <tr>
                                 <th>Member</th>
-                                <th>Status</th>
+                                <th>{formatMonth(month)}</th>
                                 <th className="text-right">Salary</th>
                                 <th className="text-right">Deductions</th>
                                 <th className="text-right">Net</th>
-                                <th>Last paid</th>
+                                <th>Pending from earlier</th>
+                                <th className="text-right">Owed in all</th>
                                 <th></th>
                             </tr>
                         </thead>
                         <tbody>
                             {visible.map((r) => {
-                                const salary = r.payslip ? r.payslip.salary + r.payslip.bonus : (r.preview?.salary ?? 0);
-                                const deductions = r.payslip
-                                    ? r.payslip.loan_deduction + r.payslip.unpaid_leave_deduction + r.payslip.other_deduction
-                                    : (r.preview?.loan_deduction ?? 0) + (r.preview?.unpaid_leave_deduction ?? 0);
-                                const net = r.payslip ? r.payslip.net_amount : (r.preview?.net_amount ?? 0);
+                                const p = r.payslip;
+                                const t = r.this_month;
+                                const salary = p ? p.salary + p.bonus : (t?.salary ?? 0);
+                                const deductions = p
+                                    ? p.loan_deduction + p.advance_deduction + p.unpaid_leave_deduction + p.other_deduction
+                                    : t
+                                      ? t.loan_deduction + t.advance_deduction + t.unpaid_leave_deduction
+                                      : 0;
+                                const net = p ? p.net_amount : (t?.net_amount ?? 0);
+                                const deductionNote = p
+                                    ? `Loan ${p.loan_deduction}, advance ${p.advance_deduction}, unpaid leave ${p.unpaid_leave_deduction}, other ${p.other_deduction}`
+                                    : t
+                                      ? `Loan ${t.loan_deduction}, advance ${t.advance_deduction}, unpaid leave ${t.unpaid_leave_deduction}`
+                                      : undefined;
                                 return (
-                                    <tr key={r.member.id} className={cn(r.status !== 'due' && 'text-muted-foreground')}>
+                                    <tr key={r.member.id} className={cn(!owing(r) && 'text-muted-foreground')}>
                                         <td>
                                             <Link href={route('members.show', r.member.id)} className="text-foreground font-medium hover:underline">
                                                 {r.member.name}
                                             </Link>{' '}
                                             {r.increment_overdue && <IncrementOverdueTag />}
+                                            {!r.member.active && <div className="text-xs">Left {formatDate(r.member.left_on)}</div>}
                                         </td>
                                         <td>
                                             {r.status === 'due' && <Tag tone="amber">To pay</Tag>}
-                                            {r.status === 'paid' && <Tag tone="green">Paid {formatDate(r.payslip?.paid_on)}</Tag>}
-                                            {r.status === 'advance' && <Tag tone="blue">Paid in advance {formatDate(r.payslip?.paid_on)}</Tag>}
+                                            {r.status === 'paid' && <Tag tone="green">Paid {formatDate(p?.paid_on)}</Tag>}
+                                            {r.status === 'advance' && <Tag tone="blue">Paid ahead {formatDate(p?.paid_on)}</Tag>}
+                                            {r.status === 'not_owed' && <span className="text-xs">Not on payroll</span>}
                                             {r.paid_ahead_until && (
                                                 <div className="mt-1 text-xs">Paid ahead through {formatMonth(r.paid_ahead_until)}</div>
                                             )}
                                         </td>
-                                        <td className="text-right">{formatMoney(salary)}</td>
-                                        <td className="text-right">{deductions ? `-${formatMoney(deductions)}` : '-'}</td>
-                                        <td className="text-right font-medium">{formatMoney(net)}</td>
-                                        <td>{r.last_paid_month ? formatMonth(r.last_paid_month) : 'Never'}</td>
+                                        <td className="text-right">{r.status === 'not_owed' ? '-' : formatMoney(salary)}</td>
+                                        <td className="text-right" title={deductionNote}>
+                                            {deductions ? `-${formatMoney(deductions)}` : '-'}
+                                        </td>
+                                        <td className="text-right font-medium">{r.status === 'not_owed' ? '-' : formatMoney(net)}</td>
+                                        <td>
+                                            {r.earlier.months.length > 0 ? (
+                                                <>
+                                                    <Tag tone="red">
+                                                        {plural(r.earlier.months.length, 'month')}, {formatMoney(r.earlier.amount)}
+                                                    </Tag>
+                                                    <div className="mt-1 text-xs">{monthSpan(r.earlier.months)}</div>
+                                                </>
+                                            ) : (
+                                                <span className="text-xs">
+                                                    {r.last_paid_month ? `None · last paid ${formatMonth(r.last_paid_month)}` : 'None'}
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td className="text-right font-medium">{r.total_owed ? formatMoney(r.total_owed) : '-'}</td>
                                         <td className="text-right">
-                                            <Button size="sm" variant={r.status === 'due' ? 'default' : 'ghost'} asChild>
+                                            <Button size="sm" variant={owing(r) ? 'default' : 'ghost'} asChild>
                                                 <Link href={route('payroll.create', { member: r.member.id, month })}>
-                                                    {r.status === 'due' ? 'Pay' : 'View'}
+                                                    {owing(r) ? 'Pay' : 'View'}
                                                 </Link>
                                             </Button>
                                         </td>

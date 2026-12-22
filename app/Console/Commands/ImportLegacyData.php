@@ -156,6 +156,13 @@ class ImportLegacyData extends Command
             $this->importIncrements($member, $teammateIncrements, $basicPay, $joinedOn);
             $this->importLeaves($member, $leaves->get($teammate->id, collect()));
             $this->importSalaries($member, $teammateSalaries);
+
+            // Track owed salary from the month after the last one the old app recorded (or from this month),
+            // so years of old months don't show as unpaid. It can be moved earlier on the member's page.
+            $lastPaid = $member->payslips()->value('month');
+            $thisMonth = CarbonImmutable::today()->startOfMonth();
+            $member->update(['pay_from' => ($lastPaid ? CarbonImmutable::parse($lastPaid)->startOfMonth()->addMonthNoOverflow()->min($thisMonth) : $thisMonth)
+                ->max($joinedOn->startOfMonth())]);
         }
     }
 

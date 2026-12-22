@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Loan;
 use App\Models\Member;
 use App\Models\Payslip;
 use App\Services\Payroll;
@@ -16,57 +17,107 @@ class PayrollController extends Controller
     public function __construct(private Payroll $payroll) {}
 
     /**
-     * The month view: who to pay, who is already paid (or paid in advance).
+     * The month view: who to pay, who is already paid (or paid ahead), and what is still owed from earlier months.
      */
     public function index(Request $request): Response
     {
         $month = Payroll::month($request->query('month'));
 
-        $rows = Member::activeIn($month)->orderBy('name')->get()->map(function (Member $member) use ($month) {
+        $rows = Member::orderBy('name')->get()->map(function (Member $member) use ($month) {
             $payslip = $member->payslips()->whereDate('month', $month)->first();
-            $preview = $payslip ? null : $this->payroll->preview($member, $month);
+            $plan = $this->payroll->owed($member, $month)['plan'];
+            $thisMonth = collect($plan)->firstWhere('month', $month->format('Y-m'));
+            $earlier = array_values(array_filter($plan, fn ($p) => $p['month'] !== $month->format('Y-m')));
+
+            if (! $payslip && ! $thisMonth && $earlier === []) {
+                return null; // nothing paid or owed for this month
+            }
+
+            $status = match (true) {
+                $payslip !== null => $payslip->paid_in_advance ? 'advance' : 'paid',
+                $thisMonth !== null => 'due',
+                default => 'not_owed',
+            };
 
             return [
                 'member' => MemberController::summary($member),
-                'status' => $payslip ? ($payslip->paid_in_advance ? 'advance' : 'paid') : 'due',
+                'status' => $status,
                 'payslip' => $payslip ? MemberController::payslip($payslip) : null,
-                'preview' => $preview ? [
-                    'salary' => $preview['salary'],
-                    'loan_deduction' => $preview['loan_deduction'],
-                    'unpaid_leave_deduction' => $preview['unpaid_leave_deduction'],
-                    'net_amount' => $preview['net_amount'],
+                'this_month' => $thisMonth ? [
+                    'salary' => $thisMonth['salary'],
+                    'loan_deduction' => $thisMonth['loan_deduction'],
+                    'advance_deduction' => $thisMonth['advance_deduction'],
+                    'unpaid_leave_deduction' => $thisMonth['unpaid_leave_deduction'],
+                    'net_amount' => $thisMonth['net_amount'],
                 ] : null,
+                'earlier' => [
+                    'months' => array_column($earlier, 'month'),
+                    'amount' => round(array_sum(array_column($earlier, 'net_amount')), 2),
+                ],
+                'total_owed' => round(array_sum(array_column($plan, 'net_amount')), 2),
                 'increment_overdue' => $member->incrementOverdue($month->endOfMonth()),
-                'last_paid_month' => $member->payslips()->first()?->month->format('Y-m'),
+                'last_paid_month' => $member->payslips()->whereDate('month', '<=', $month)->first()?->month->format('Y-m'),
                 'paid_ahead_until' => $member->payslips()->whereDate('month', '>', $month)->first()?->month->format('Y-m'),
             ];
-        });
+        })->filter()->values();
+
+        $owing = $rows->filter(fn ($r) => $r['status'] === 'due' || $r['earlier']['months'] !== []);
 
         return Inertia::render('payroll/index', [
             'month' => $month->format('Y-m'),
             'rows' => $rows,
             'totals' => [
-                'to_pay' => round($rows->where('status', 'due')->sum('preview.net_amount'), 2),
-                'to_pay_count' => $rows->where('status', 'due')->count(),
-                'paid' => round($rows->where('status', '!=', 'due')->sum('payslip.net_amount'), 2),
-                'paid_count' => $rows->where('status', '!=', 'due')->count(),
+                'this_month' => round($rows->where('status', 'due')->sum('this_month.net_amount'), 2),
+                'this_month_count' => $rows->where('status', 'due')->count(),
+                'earlier' => round($rows->sum('earlier.amount'), 2),
+                'earlier_count' => $rows->filter(fn ($r) => $r['earlier']['months'] !== [])->count(),
+                'to_pay' => round($rows->sum('total_owed'), 2),
+                'to_pay_count' => $owing->count(),
+                'paid' => round($rows->whereIn('status', ['paid', 'advance'])->sum('payslip.net_amount'), 2),
+                'paid_count' => $rows->whereIn('status', ['paid', 'advance'])->count(),
+                'settled_count' => $rows->count() - $owing->count(),
             ],
         ]);
     }
 
     /**
-     * The salary issue page for one member and month.
+     * The salary page for one member: pay one or several months, or look at a month already paid.
      */
     public function create(Request $request, Member $member): Response
     {
         $month = Payroll::month($request->query('month'));
+        $today = CarbonImmutable::today();
         $payslip = $member->payslips()->whereDate('month', $month)->first();
 
+        $choices = $this->choices($member, $month, $today);
+        $choiceKeys = array_column($choices, 'month');
+
+        $selected = collect((array) $request->query('months', []))
+            ->filter(fn ($m) => is_string($m) && in_array($m, $choiceKeys, true))
+            ->values()->all();
+        if (! $request->has('months')) {
+            // By default: everything still owed up to the month being looked at.
+            $selected = array_values(array_filter($choiceKeys, fn ($m) => $m <= $month->format('Y-m') && $member->owesSalaryFor(Payroll::month($m))));
+        }
+        $skipLoans = collect((array) $request->query('skip_loans', []))->map(fn ($id) => (int) $id)->filter()->values()->all();
+
+        $plan = $this->payroll->plan($member, $selected, $skipLoans);
+
         return Inertia::render('payroll/issue', [
-            'member' => MemberController::summary($member),
+            'member' => [...MemberController::summary($member), 'pay_from' => $member->payFromMonth()->format('Y-m')],
             'month' => $month->format('Y-m'),
-            'preview' => $this->payroll->preview($member, $month),
+            'preview' => $payslip ? null : $this->payroll->preview($member, $month),
             'payslip' => $payslip ? MemberController::payslip($payslip) : null,
+            'choices' => $choices,
+            'selected' => array_column($plan, 'month'),
+            'skipLoans' => $skipLoans,
+            'plan' => [
+                'months' => array_map(fn ($p) => collect($p)->only([
+                    'month', 'salary', 'loan_deduction', 'advance_deduction', 'unpaid_days', 'unpaid_leave_deduction', 'net_amount',
+                ])->all(), $plan),
+                'total' => round(array_sum(array_column($plan, 'net_amount')), 2),
+            ],
+            'loans' => $member->loans()->get()->map(fn (Loan $l) => $l->toSummary())->filter(fn ($l) => $l['balance'] > 0)->values(),
             'recent' => $member->payslips()->limit(6)->get()->map(fn (Payslip $p) => MemberController::payslip($p)),
             'increments' => $member->increments()->limit(5)->get()->map(fn ($i) => [
                 'id' => $i->id,
@@ -74,8 +125,40 @@ class PayrollController extends Controller
                 'amount' => $i->amount,
                 'new_salary' => $i->new_salary,
             ]),
-            'today' => CarbonImmutable::today()->toDateString(),
+            'today' => $today->toDateString(),
         ]);
+    }
+
+    /**
+     * Unpaid months that can be paid from this page: everything still owed, plus up to six months ahead.
+     *
+     * @return list<array{month: string, kind: string, owed: bool}>
+     */
+    private function choices(Member $member, CarbonImmutable $month, CarbonImmutable $today): array
+    {
+        $thisMonth = $today->startOfMonth();
+        $from = $member->payFromMonth()->min($month);
+        $to = $month->max($thisMonth)->addMonthsNoOverflow(6);
+        if ($member->left_on) {
+            $to = $to->min($member->left_on->startOfMonth());
+        }
+        $from = $from->max($member->joined_on->startOfMonth());
+
+        $paid = $member->payslips()->pluck('month')->map(fn ($m) => CarbonImmutable::parse($m)->format('Y-m'))->flip();
+        $choices = [];
+
+        for ($m = $from; $m->lte($to); $m = $m->addMonthNoOverflow()) {
+            if ($paid->has($m->format('Y-m'))) {
+                continue;
+            }
+            $choices[] = [
+                'month' => $m->format('Y-m'),
+                'kind' => $m->lt($thisMonth) ? 'past' : ($m->eq($thisMonth) ? 'current' : 'ahead'),
+                'owed' => $member->owesSalaryFor($m),
+            ];
+        }
+
+        return $choices;
     }
 
     public function store(Request $request, Member $member): RedirectResponse
@@ -99,27 +182,37 @@ class PayrollController extends Controller
             ->with('success', "Salary for {$month->format('F Y')} issued to {$member->name}.");
     }
 
-    public function advance(Request $request, Member $member): RedirectResponse
+    /**
+     * Pay one or several months together: months left pending, this month, or months ahead.
+     */
+    public function pay(Request $request, Member $member): RedirectResponse
     {
         $data = $request->validate([
-            'from' => ['required', 'date_format:Y-m'],
-            'months' => ['required', 'integer', 'min:1', 'max:24'],
+            'months' => ['required', 'array', 'min:1', 'max:36'],
+            'months.*' => ['required', 'date_format:Y-m'],
+            'skip_loans' => ['array'],
+            'skip_loans.*' => ['integer'],
             'paid_on' => ['required', 'date'],
             'note' => ['nullable', 'string', 'max:255'],
+            'return_month' => ['nullable', 'date_format:Y-m'],
         ]);
 
-        $created = $this->payroll->payInAdvance(
+        $payslips = $this->payroll->payMonths(
             $member,
-            Payroll::month($data['from']),
-            (int) $data['months'],
+            $data['months'],
             CarbonImmutable::parse($data['paid_on']),
             $data['note'] ?? null,
+            array_map('intval', $data['skip_loans'] ?? []),
         );
 
-        $count = count($created);
+        $count = count($payslips);
+        $first = $payslips[0]->month;
+        $last = $payslips[$count - 1]->month;
+        $span = $count === 1 ? $first->format('F Y') : $first->format('M Y').' to '.$last->format('M Y');
+        $total = number_format(array_sum(array_map(fn (Payslip $p) => $p->net_amount, $payslips)));
 
-        return to_route('payroll.index', ['month' => $data['from']])
-            ->with('success', $count ? "Paid {$member->name} for {$count} ".str('month')->plural($count).'.' : 'Those months were already paid.');
+        return to_route('payroll.index', ['month' => $data['return_month'] ?? $last->format('Y-m')])
+            ->with('success', "Paid {$member->name} Rs {$total} for {$span}.");
     }
 
     public function destroy(Payslip $payslip): RedirectResponse

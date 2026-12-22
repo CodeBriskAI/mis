@@ -14,7 +14,7 @@ class Member extends Model
     use HasFactory;
 
     protected $fillable = [
-        'name', 'email', 'phone', 'designation', 'joined_on', 'left_on', 'salary',
+        'name', 'email', 'phone', 'designation', 'joined_on', 'left_on', 'pay_from', 'salary',
         'increment_every_months', 'increment_type', 'increment_value', 'annual_leave_days', 'notes',
     ];
 
@@ -23,11 +23,25 @@ class Member extends Model
         return [
             'joined_on' => 'immutable_date',
             'left_on' => 'immutable_date',
+            'pay_from' => 'immutable_date',
             'salary' => 'float',
             'increment_value' => 'float',
             'increment_every_months' => 'integer',
             'annual_leave_days' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Unless told otherwise, a new member's salary is owed from the month they joined,
+        // or from this month if they joined earlier (older months are assumed settled).
+        static::saving(function (Member $member) {
+            if ($member->pay_from === null && $member->joined_on !== null) {
+                $member->pay_from = $member->joined_on->startOfMonth()->max(CarbonImmutable::today()->startOfMonth());
+            } elseif ($member->pay_from !== null) {
+                $member->pay_from = $member->pay_from->startOfMonth();
+            }
+        });
     }
 
     public function increments(): HasMany
@@ -61,6 +75,63 @@ class Member extends Model
 
         return $query->whereDate('joined_on', '<=', $start->endOfMonth())
             ->where(fn ($q) => $q->whereNull('left_on')->orWhereDate('left_on', '>=', $start));
+    }
+
+    /**
+     * The first month whose salary is owed.
+     */
+    public function payFromMonth(): CarbonImmutable
+    {
+        $joined = $this->joined_on->startOfMonth();
+
+        return ($this->pay_from?->startOfMonth() ?? $joined)->max($joined);
+    }
+
+    /**
+     * The last month whose salary is owed, no later than $upTo.
+     */
+    public function lastOwedMonth(CarbonInterface $upTo): CarbonImmutable
+    {
+        $upTo = CarbonImmutable::parse($upTo)->startOfMonth();
+
+        return $this->left_on ? $this->left_on->startOfMonth()->min($upTo) : $upTo;
+    }
+
+    /**
+     * Whether a salary is owed at all for the given month (they were on the team and it is not before pay_from).
+     */
+    public function owesSalaryFor(CarbonInterface $month): bool
+    {
+        $month = CarbonImmutable::parse($month)->startOfMonth();
+
+        return $month->gte($this->payFromMonth()) && $month->lte($this->lastOwedMonth($month));
+    }
+
+    /**
+     * Months up to and including $upTo whose salary is owed and has not been paid, oldest first.
+     *
+     * @return list<CarbonImmutable>
+     */
+    public function pendingMonths(CarbonInterface $upTo): array
+    {
+        $from = $this->payFromMonth();
+        $to = $this->lastOwedMonth($upTo);
+
+        if ($to->lt($from)) {
+            return [];
+        }
+
+        $paid = $this->payslips()->whereDate('month', '>=', $from)->whereDate('month', '<=', $to)->pluck('month')
+            ->map(fn ($m) => CarbonImmutable::parse($m)->format('Y-m'))->flip();
+
+        $months = [];
+        for ($month = $from; $month->lte($to); $month = $month->addMonthNoOverflow()) {
+            if (! $paid->has($month->format('Y-m'))) {
+                $months[] = $month;
+            }
+        }
+
+        return $months;
     }
 
     public function isActive(): bool

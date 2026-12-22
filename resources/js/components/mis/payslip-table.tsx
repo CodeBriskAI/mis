@@ -20,7 +20,7 @@ export function PayslipTable({ payslips, empty = 'No salaries issued yet.' }: { 
             </thead>
             <tbody>
                 {payslips.map((p) => {
-                    const deductions = p.loan_deduction + p.unpaid_leave_deduction + p.other_deduction;
+                    const deductions = p.loan_deduction + p.advance_deduction + p.unpaid_leave_deduction + p.other_deduction;
                     return (
                         <tr key={p.id}>
                             <td>{formatMonth(p.month)}</td>
@@ -28,7 +28,7 @@ export function PayslipTable({ payslips, empty = 'No salaries issued yet.' }: { 
                             <td className="text-right">{p.bonus ? formatMoney(p.bonus) : '-'}</td>
                             <td
                                 className="text-right"
-                                title={`Loans ${p.loan_deduction}, unpaid leave ${p.unpaid_leave_deduction}, other ${p.other_deduction}`}
+                                title={`Loan ${p.loan_deduction}, advance ${p.advance_deduction}, unpaid leave ${p.unpaid_leave_deduction}, other ${p.other_deduction}`}
                             >
                                 {deductions ? formatMoney(deductions) : '-'}
                             </td>

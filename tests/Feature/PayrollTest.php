@@ -112,27 +112,6 @@ class PayrollTest extends TestCase
         $this->assertSame(0, $member->payslips()->count());
     }
 
-    public function test_salary_paid_in_advance_shows_as_paid_in_later_months(): void
-    {
-        $member = Member::factory()->create(['joined_on' => '2026-01-01', 'salary' => 100000]);
-
-        $this->post("/payroll/members/{$member->id}/advance", ['from' => '2027-01', 'months' => 3, 'paid_on' => '2026-12-20'])
-            ->assertRedirect();
-
-        $this->assertSame(3, $member->payslips()->count());
-
-        $this->get('/payroll?month=2027-02')->assertInertia(fn ($page) => $page
-            ->where('rows.0.status', 'advance')
-            ->where('rows.0.paid_ahead_until', '2027-03')
-            ->where('totals.to_pay_count', 0)
-        );
-        $this->get('/payroll?month=2027-04')->assertInertia(fn ($page) => $page->where('rows.0.status', 'due'));
-
-        // Paying ahead again skips months already paid.
-        $this->post("/payroll/members/{$member->id}/advance", ['from' => '2027-03', 'months' => 2, 'paid_on' => '2026-12-20']);
-        $this->assertSame(4, $member->payslips()->count());
-    }
-
     public function test_removing_a_salary_puts_the_loan_deduction_back(): void
     {
         $member = Member::factory()->create(['joined_on' => '2026-01-01']);
